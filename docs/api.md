@@ -722,10 +722,10 @@ bounds: the highest parallelism, the most trials in an experiment, the
 most active experiments, the executors and judge models allowed, and the
 Budget an experiment is metered against. A request above one answers
 `403 forbidden` with `details.reason` naming the limit (`max_parallelism`,
-`max_trials`, `max_active_experiments`, `executors` or `budget`), the
-member in `details.field` and the limit's figure in `details.figure`. An
-authorizer narrows the bounds below and never widens them. The limits
-and how an authorizer answers them are in
+`max_trials`, `max_active_experiments`, `executors`, `judge_models` or
+`budget`), the member in `details.field` and the limit's figure in
+`details.figure`. An authorizer narrows the bounds below and never widens
+them. The limits and how an authorizer answers them are in
 [Writing an authorizer](authorizer.md#the-answer). Without an
 authorizer none of these apply.
 
