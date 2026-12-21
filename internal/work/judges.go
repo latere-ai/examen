@@ -261,10 +261,11 @@ func hasCode(raw []byte, codes []string) bool {
 }
 
 // judgeEvidence reads the inputs a judge names: the final message, the
-// transcript, the check values and the outputs. The one output a topos
-// trial keeps is workspace/, the kept copy of its working directory:
-// named whole, its UTF-8 text files in path order and a listing of the
-// rest; named by one file, that file.
+// transcript, the check values, the files and the outputs. The one output
+// a topos trial keeps is workspace/, the kept copy of its working
+// directory: named whole, its UTF-8 text files in path order and a listing
+// of the rest; named by one file, that file. A file is named by its path
+// in that directory.
 func (e *Engine) judgeEvidence(ctx context.Context, r gradedRun, in objects.JudgeInputs) (grade.Evidence, error) {
 	var ev grade.Evidence
 	if in.FinalMessage {
@@ -282,10 +283,7 @@ func (e *Engine) judgeEvidence(ctx context.Context, r gradedRun, in objects.Judg
 		}
 		ev.Checks = &s
 	}
-	for _, f := range in.Files {
-		ev.Files = append(ev.Files, grade.Block{Name: f, Text: ""})
-	}
-	if len(in.Outputs) == 0 {
+	if len(in.Files)+len(in.Outputs) == 0 {
 		return ev, nil
 	}
 	token, err := e.workToken(ctx, r, tokens.PurposeJudge)
@@ -293,11 +291,12 @@ func (e *Engine) judgeEvidence(ctx context.Context, r gradedRun, in objects.Judg
 		return ev, err
 	}
 	kept := keptWork(r.ev.Work)
-	for _, o := range in.Outputs {
-		out := grade.Output{Name: o}
-		rel, isWork := strings.CutPrefix(o, "workspace/")
+	// read is the files of the working directory at path, every one when it
+	// is empty, each named by prefix and its own path.
+	read := func(name, prefix, path string) grade.Output {
+		out := grade.Output{Name: name}
 		for i, f := range r.ev.Work {
-			if !isWork || (rel != "" && f.Path != rel) {
+			if path != "" && f.Path != path {
 				continue
 			}
 			digest := "sha256:" + f.SHA256
@@ -308,7 +307,7 @@ func (e *Engine) judgeEvidence(ctx context.Context, r gradedRun, in objects.Judg
 			// The file is read only if the judge's bound reaches it, and
 			// only as much of it as the bound has room for is kept; the
 			// rest passes through to have its digest checked.
-			out.Files = append(out.Files, grade.Block{Name: "workspace/" + f.Path, Size: f.Size, Digest: digest, Load: func(keep int) (string, bool, error) {
+			out.Files = append(out.Files, grade.Block{Name: prefix + f.Path, Size: f.Size, Digest: digest, Load: func(keep int) (string, bool, error) {
 				h := &headOf{n: keep}
 				if err := e.streamWork(ctx, token, r, f, h); err != nil {
 					return "", false, err
@@ -317,7 +316,18 @@ func (e *Engine) judgeEvidence(ctx context.Context, r gradedRun, in objects.Judg
 				return head, isText, nil
 			}})
 		}
-		ev.Outputs = append(ev.Outputs, out)
+		return out
+	}
+	for _, f := range in.Files {
+		ev.Outputs = append(ev.Outputs, read(f, "", f))
+	}
+	for _, o := range in.Outputs {
+		rel, isWork := strings.CutPrefix(o, "workspace/")
+		if !isWork {
+			ev.Outputs = append(ev.Outputs, grade.Output{Name: o})
+			continue
+		}
+		ev.Outputs = append(ev.Outputs, read(o, "workspace/", rel))
 	}
 	return ev, nil
 }

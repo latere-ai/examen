@@ -13,6 +13,9 @@ here is refused before it is pushed.
   keep figures that left those trials out.
 - A short database interruption no longer leaves a comparison `failed`. It is
   computed again once its inputs can be read.
+- A model judge whose `inputs` name `files` reads them from the trial's
+  working directory. It was given an empty section for each, whatever the
+  trial wrote.
 
 ## v0.10.1 - 2026-12-11
 

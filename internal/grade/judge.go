@@ -78,13 +78,12 @@ type Output struct {
 }
 
 // Evidence is everything a judgment reads, in the order its inputs fill
-// the bound: the final message, the check values, the named files, the
-// outputs and the transcript. A nil member is an input the grader does
+// the bound: the final message, the check values, the named files and
+// outputs, and the transcript. A nil member is an input the grader does
 // not name.
 type Evidence struct {
 	FinalMessage *string
 	Checks       *string
-	Files        []Block
 	Outputs      []Output
 	Transcript   *string
 }
@@ -286,9 +285,6 @@ func bounded(ev Evidence, bound int) ([]block, []objects.Cut, error) {
 	}
 	if ev.Checks != nil {
 		add("checks", *ev.Checks, false)
-	}
-	for _, f := range ev.Files {
-		add(f.Name, f.Text, false)
 	}
 	for _, o := range ev.Outputs {
 		listing := slices.Clone(o.Listing)

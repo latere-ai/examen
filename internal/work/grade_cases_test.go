@@ -274,14 +274,20 @@ func TestJudgeEvidenceReadsTheRun(t *testing.T) {
 			{Path: "big.bin", Size: limits.OutputFileKeepMaxBytes + 1, SHA256: "ff"},
 			{Path: "logo.png", Size: int64(len(binary)), SHA256: sha(binary)},
 		}}}
-	ev, err := e.judgeEvidence(t.Context(), r, objects.JudgeInputs{Transcript: true, FinalMessage: true, Files: []string{"notes.md"}, Outputs: []string{"workspace/", "workspace/a.py", "other/"}})
+	ev, err := e.judgeEvidence(t.Context(), r, objects.JudgeInputs{Transcript: true, FinalMessage: true, Files: []string{"a.py", "logo.png", "notes.md"}, Outputs: []string{"workspace/", "workspace/a.py", "other/"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *ev.Transcript != "{\"seq\":1}\n" || *ev.FinalMessage != "done" || len(ev.Files) != 1 || ev.Files[0].Text != "" {
-		t.Fatalf("the transcript, message and files %+v", ev)
+	if *ev.Transcript != "{\"seq\":1}\n" || *ev.FinalMessage != "done" || len(ev.Outputs) != 6 {
+		t.Fatalf("the transcript, message, files and outputs %+v", ev)
 	}
-	whole, one, other := ev.Outputs[0], ev.Outputs[1], ev.Outputs[2]
+	// A named file is that file of the working directory, and one the run
+	// did not write is nothing, not an empty file.
+	source, picture, missing := ev.Outputs[0], ev.Outputs[1], ev.Outputs[2]
+	if len(source.Files) != 1 || source.Files[0].Name != "a.py" || len(picture.Files) != 1 || picture.Files[0].Name != "logo.png" || len(missing.Files)+len(missing.Listing) != 0 {
+		t.Fatalf("the named files %+v %+v %+v", source, picture, missing)
+	}
+	whole, one, other := ev.Outputs[3], ev.Outputs[4], ev.Outputs[5]
 	if len(whole.Files) != 2 || whole.Files[0].Name != "workspace/a.py" || whole.Files[1].Name != "workspace/logo.png" ||
 		len(whole.Listing) != 1 || whole.Listing[0].Why != grade.WhyNotKept || whole.Listing[0].Path != "big.bin" {
 		t.Fatalf("the whole output %+v", whole)
@@ -303,6 +309,9 @@ func TestJudgeEvidenceReadsTheRun(t *testing.T) {
 	}
 	if _, isText, err := whole.Files[1].Load(100); err != nil || isText {
 		t.Fatalf("a binary file %v %v", isText, err)
+	}
+	if head, isText, err := source.Files[0].Load(100); err != nil || head != string(text) || !isText {
+		t.Fatalf("a named file %q %v %v", head, isText, err)
 	}
 	// A beginning that would cut a rune keeps the rune whole or not at
 	// all, and a run that kept no file gives an output with none.

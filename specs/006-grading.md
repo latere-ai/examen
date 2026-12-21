@@ -292,10 +292,11 @@ same request:
    reference and its SHA-256 checked; a mismatch ends the judgment
    `evidence_changed` and sends nothing (spec 012). `final_message` is
    the agent's last message; `transcript` is the trial's transcript as
-   spec 007 renders it to text; each of `files` is that evidence file,
-   included when it is UTF-8 text and otherwise named with its size and
-   digest alone; a file is UTF-8 text when its bytes are valid UTF-8 and
-   hold no NUL byte. Each of `outputs` is that output of the trial, read
+   spec 007 renders it to text; each of `files` is that file of the
+   trial's working directory, named by its path in it, included when it
+   is UTF-8 text and otherwise named with its size and digest alone, and
+   one the trial did not write is left out; a file is UTF-8 text when its
+   bytes are valid UTF-8 and hold no NUL byte. Each of `outputs` is that output of the trial, read
    the same way. A directory output, kept as one archive with the output
    manifest (spec 005), is read from the archive, each file extracted
    and its digest checked against the manifest, a mismatch ending the
