@@ -325,14 +325,31 @@ func (s *Server) appendTaxonomy(w http.ResponseWriter, r *http.Request, c access
 	if d.Limits.Owner != "" && d.Limits.Owner != suite.Owner {
 		return apierr.Denied(authorizer.ActionTaxonomyApply, "owner")
 	}
-	t, err := checkTaxonomy(in.Canonical, in.Map, cur)
-	if err != nil {
-		return err
-	}
-	t.ID, t.Owner, t.Suite, t.Metric, t.CreatedBy, t.Source = id.New(id.Taxonomy), suite.Owner, suite, metric, c.Subject, objects.TaxonomySource{Owner: c.Subject}
-	out, made, err := s.Store.Taxonomies().Append(r.Context(), t, pre)
-	if err != nil {
-		return precondition(err)
+	var out objects.Taxonomy
+	var made bool
+	for {
+		t, err := checkTaxonomy(in.Canonical, in.Map, cur)
+		if err != nil {
+			return err
+		}
+		t.ID, t.Owner, t.Suite, t.Metric, t.CreatedBy, t.Source = id.New(id.Taxonomy), suite.Owner, suite, metric, c.Subject, objects.TaxonomySource{Owner: c.Subject}
+		// The record is stored only after the one it was checked against. A
+		// write that names no precondition is checked again against a record
+		// stored since.
+		after := pre
+		if pre == (store.Precondition{}) {
+			after = store.Precondition{IfMatch: cur.ID, IfNoneMatch: cur.ID == ""}
+		}
+		out, made, err = s.Store.Taxonomies().Append(r.Context(), t, after)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, store.ErrPrecondition) || pre != (store.Precondition{}) {
+			return precondition(err)
+		}
+		if cur, err = s.Store.Taxonomies().Current(r.Context(), suite, metric); err != nil {
+			return apierr.Internal(err)
+		}
 	}
 	w.Header().Set("ETag", `"`+out.ID+`"`)
 	w.Header().Set("Location", s.location("/taxonomies/"+out.ID))

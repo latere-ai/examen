@@ -4,6 +4,7 @@
 package httpapi
 
 import (
+	"context"
 	"maps"
 	"net/http"
 	"strings"
@@ -12,6 +13,8 @@ import (
 
 	"latere.ai/x/examen/internal/apierr"
 	"latere.ai/x/examen/internal/id"
+	"latere.ai/x/examen/internal/objects"
+	"latere.ai/x/examen/internal/store"
 )
 
 // pastRun is the body of an external harness's past run.
@@ -120,6 +123,80 @@ func TestBaselines(t *testing.T) {
 		"suite":      "other@" + x.must(http.StatusOK, http.MethodGet, "/v1/suites/other", "t-alice", nil)["digest"].(string),
 		"candidates": []string{f.high}, "budget": map[string]any{"name": "study"}, "reference": map[string]any{"baseline": b["id"]},
 	})
+}
+
+// between is a store that runs a step of its own at one read of a request:
+// after the first read of a current taxonomy, and before the first read of
+// the end of an experiment's log.
+type between struct {
+	store.Store
+	taxonomy, log func()
+}
+
+func (b *between) Taxonomies() store.Taxonomies { return betweenTaxonomies{b.Store.Taxonomies(), b} }
+func (b *between) Experiments() store.Experiments {
+	return betweenExperiments{b.Store.Experiments(), b}
+}
+
+type betweenTaxonomies struct {
+	store.Taxonomies
+	b *between
+}
+
+func (t betweenTaxonomies) Current(ctx context.Context, suite objects.SuiteName, metric string) (objects.Taxonomy, error) {
+	cur, err := t.Taxonomies.Current(ctx, suite, metric)
+	if step := t.b.taxonomy; step != nil {
+		t.b.taxonomy = nil
+		step()
+	}
+	return cur, err
+}
+
+type betweenExperiments struct {
+	store.Experiments
+	b *between
+}
+
+func (x betweenExperiments) LatestSeq(ctx context.Context, eid string) (int64, error) {
+	if step := x.b.log; step != nil {
+		x.b.log = nil
+		step()
+	}
+	return x.Experiments.LatestSeq(ctx, eid)
+}
+
+// A record is checked against the one it is stored after: a write that names
+// no precondition keeps the raw labels another write mapped while it was
+// checked, and one that names a precondition is refused.
+func TestTaxonomyWritesAtOnce(t *testing.T) {
+	var b *between
+	x := newAPI(t, func(s *Server) {
+		b = &between{Store: s.Store}
+		s.Store = b
+	})
+	x.fixture()
+	const path = "/v1/suites/goalless/taxonomies/theme"
+	put := func(labels ...string) map[string]any {
+		m := map[string]string{}
+		for _, l := range labels {
+			m[l] = "repair"
+		}
+		return map[string]any{"canonical": []string{"repair"}, "map": m}
+	}
+	meanwhile := func(labels ...string) {
+		b.taxonomy = func() { x.must(http.StatusCreated, http.MethodPut, path, "t-alice", put(labels...)) }
+	}
+	meanwhile("one")
+	x.refuse(400, apierr.CodeInvalidField, http.MethodPut, path, "t-alice", put("two"))
+	meanwhile("one", "two")
+	x.refuse(400, apierr.CodeInvalidField, http.MethodPut, path, "t-alice", put("one", "three"))
+	meanwhile("one", "two", "three")
+	last := x.must(http.StatusCreated, http.MethodPut, path, "t-alice", put("one", "two", "three", "four"))
+	if last["version"] != 4.0 || len(last["map"].(map[string]any)) != 4 {
+		t.Fatalf("a write that keeps every label: %v", last)
+	}
+	meanwhile("one", "two", "three", "four", "five")
+	x.refuse(412, apierr.CodePreconditionFailed, http.MethodPut, path, "t-alice", put("one", "two", "three", "four", "six"), "If-Match", `"`+last["id"].(string)+`"`)
 }
 
 func TestTaxonomies(t *testing.T) {
