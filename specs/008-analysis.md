@@ -387,13 +387,14 @@ whatever the data:
   stratified label test, below).
 
 When that floor is above the result's threshold, no outcome of its
-trials could be a finding, and its `reason` is the power-floor template
-(Reasons, below) whatever its `p`. Its verdict still follows the rule:
+trials could be a finding on its own, and its `reason` is the power-floor
+template (Reasons, below) whatever its `p`. Its verdict still follows the rule:
 Benjamini and Hochberg's procedure grants the `i`-th smallest p-value
 `FALSE_DISCOVERY_RATE * i / m`, more than the lone finding's threshold,
 so a result whose floor exceeds `FALSE_DISCOVERY_RATE / m` can still be
 a finding when several results of its family are small together; the
-reason then states both, the floor and the rank that made it a finding. A Monte Carlo test's floor, `1 / (1 + B)`, is below
+reason then states both, the floor and how many results of the family
+were found with it. A Monte Carlo test's floor, `1 / (1 + B)`, is below
 every threshold by the choice of `B`.
 
 **Counts.** Counts of tokens, turns and tool calls are tested like any
@@ -780,6 +781,7 @@ verdict is what it is, built from fixed templates with numbers in spec
 | the primary metric's suite-level result of an exploratory comparison | "p = 0.012; q = 0.31 after correcting 41 results at 5%; exploratory, so the primary metric is corrected with the rest" |
 | a result of the family | "p = 0.048; q = 0.19 after correcting 40 results at 5%" |
 | a result whose exact test cannot reach its threshold | "with 5 trials per side, no difference can be shown among 40 results"; with sides of two sizes, "with 5 and 7 trials, no difference can be shown among 40 results"; tested alone, "with 2 trials per side, no difference can be shown at 5%"; at suite level, "with 3 tasks of 2 trials per side, no difference can be shown among 40 results" |
+| the same, when several results of its family are small together and the correction makes it a finding | "p = 0.002; q = 0.002 after correcting 40 results at 5%; with 5 trials per side, no difference can be shown by one result alone, and this is one of 40 found together" |
 | a delta of zero | "no difference between the two sides" |
 | a result that reads self-reported values | "p = 0.03 on values the external harness reported itself: not a finding, and outside the corrected family" |
 | a declared comparison's primary result | "p = 0.012 for the primary metric of a declared comparison; corrected with the primary results of 11 declared comparisons in the experiment's declared analysis" |
@@ -1770,7 +1772,7 @@ in binary64 otherwise, at `CONFIDENCE_LEVEL` 0.95:
 | repeat rate | a, a, a, b, c; five equal labels; five distinct | 6/20 = 0.3; 1; 0 |
 | repeat rate permutation, exact | a, a, a, a, a against a, b, c, d, e | 252 relabelings; T = 1; p = 12/252 = 1/21 = 0.0476 |
 | mode share against repeat rate | trials spread evenly over 20 labels | expected mode share 0.2885 at 5 trials and 0.1176 at 49; expected repeat rate 0.05 at both |
-| power floor, Boschloo | 5 trials against 5 | smallest p 2 (0.4995 * 0.5005)^5 = 0.0019531, above 0.05 / m from m = 26; in a family of 40, whose threshold is 0.00125, the reason is "with 5 trials per side, no difference can be shown among 40 results" |
+| power floor, Boschloo | 5 trials against 5 | smallest p 2 (0.4995 * 0.5005)^5 = 0.0019531, above 0.05 / m from m = 26; in a family of 40, whose threshold is 0.00125, the reason of one such result alone is "with 5 trials per side, no difference can be shown among 40 results", and of 40 such results found together "p = 0.002; q = 0.002 after correcting 40 results at 5%; with 5 trials per side, no difference can be shown by one result alone, and this is one of 40 found together" |
 | power floor, permutation | 5 against 5; 10 against 10 | 2/252 = 0.0079, a floor from m = 7; 2/184,756 = 1.08e-5, exact under `PERMUTATION_EXACT_MAX`, a floor from m = 4,619 |
 | resamples | m = 40; m = 500 | `B` = 16,000; `B` = 200,000 |
 | sequential stopping | the 200th exceedance at the 800th draw | p = 200/800 = 0.25, `resamples` 800 |

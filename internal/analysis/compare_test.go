@@ -976,15 +976,27 @@ func TestPowerFloor(t *testing.T) {
 		t.Fatalf("family %d", c.Correction.Family)
 	}
 	r := find(c, m.Digest, LevelTask, "t00")
-	if r.Reason != "with 5 trials per side, no difference can be shown among 40 results" {
-		t.Errorf("reason %q", r.Reason)
-	}
 	// The floor binds a lone finding, FALSE_DISCOVERY_RATE/m; with every
 	// result at the floor, Benjamini and Hochberg's procedure rejects at
 	// FALSE_DISCOVERY_RATE·i/m, so the verdicts follow the rule and are
-	// improved beside the power-floor reason, as spec 008 has it.
+	// improved, and the reason states the floor and the results found
+	// together, as spec 008 has it.
 	if r.Verdict != Improved || *r.Q > 0.05 {
 		t.Errorf("verdict %s q %v", r.Verdict, *r.Q)
+	}
+	if r.Reason != "p = 0.002; q = 0.002 after correcting 40 results at 5%; with 5 trials per side, no difference can be shown by one result alone, and this is one of 40 found together" {
+		t.Errorf("a finding's reason %q", r.Reason)
+	}
+	// One result at the floor among 39 that show nothing is no finding, and
+	// its reason is the floor's alone.
+	for task := range cand {
+		if task != "t00" {
+			cand[task] = bools(0, 5)
+		}
+	}
+	r = find(mustCompare(t, pairInput(m, cand, ref)), m.Digest, LevelTask, "t00")
+	if r.Verdict != WithinNoise || r.Reason != "with 5 trials per side, no difference can be shown among 40 results" {
+		t.Errorf("a lone result at the floor: %s %q", r.Verdict, r.Reason)
 	}
 	// The floor of an exact permutation test: 5 against 5 is 2/252.
 	pl := &plan{}

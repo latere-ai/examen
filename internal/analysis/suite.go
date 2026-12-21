@@ -571,6 +571,9 @@ func (c *computer) correct() {
 	}
 	for i, q := range benjaminiHochberg(ps) {
 		family[i].q = q
+		if q <= c.p.FalseDiscoveryRate {
+			c.findings++
+		}
 	}
 }
 
@@ -627,6 +630,8 @@ func (c *computer) decide(pl *plan) {
 			threshold = fdr
 		}
 		switch {
+		case pl.floorOK && pl.floor > threshold && res.Verdict != WithinNoise:
+			res.Reason = reasonFloorTogether(pl.p, pl.q, pl.floorWhat, c.findings, fam, fdr)
 		case pl.floorOK && pl.floor > threshold:
 			res.Reason = reasonFloor(pl.floorWhat, fam, pl.primary, fdr)
 		case pl.zero:

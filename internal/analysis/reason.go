@@ -207,6 +207,13 @@ func reasonFloor(what string, m int, alone bool, level float64) string {
 	return "with " + what + ", no difference can be shown among " + count(m) + " results"
 }
 
+// reasonFloorTogether is the reason of a finding whose exact test cannot
+// reach the threshold of a lone finding among m results: it is one because
+// it ranks among the found results that are small together.
+func reasonFloorTogether(p, q float64, what string, found, m int, fdr float64) string {
+	return reasonFamily(p, q, m, fdr) + "; with " + what + ", no difference can be shown by one result alone, and this is one of " + count(found) + " found together"
+}
+
 // reasonIndependence is the reason of an experiment's test of
 // independence, tested alone.
 func reasonIndependence(p float64) string {

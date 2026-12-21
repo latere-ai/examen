@@ -49,6 +49,7 @@ type computer struct {
 	unpaired  UnpairedTasks
 	plans     []*plan
 	family    int                // the number of results in the family
+	findings  int                // the results of the family whose q is within the level
 	floors    map[[2]int]float64 // Boschloo's floors by the sides' sizes
 }
 

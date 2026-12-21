@@ -24,6 +24,9 @@ here is refused before it is pushed.
   pair. Each further retry used to double the number of comparisons.
 - The grid of an experiment whose suite has many metrics loads faster. Each
   read computes only the metric it shows.
+- A result with few trials that is a finding only beside others of its family
+  says so in its `reason`. It read "no difference can be shown" beside an
+  `improved` or `regressed` verdict.
 
 ## v0.10.1 - 2026-12-11
 
