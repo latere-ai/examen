@@ -14,7 +14,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/text v0.44.0
 	latere.ai/x/ci-gate v0.72.0
-	latere.ai/x/pkg v0.116.0
+	latere.ai/x/pkg v0.118.0
 	latere.ai/x/sdk-go v0.33.0
 )
 

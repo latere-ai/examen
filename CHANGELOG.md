@@ -40,6 +40,9 @@ here is refused before it is pushed.
   them mapped. The later one is checked against the record it follows.
 - The event stream of an experiment no longer misses an event that comes while
   the stream opens.
+- A token issuer that is slow or down no longer holds up requests. Tokens are
+  checked with the keys at hand while they are fetched again, and a token
+  signed with a new key waits for that fetch and is accepted.
 
 ## v0.10.1 - 2026-12-11
 
