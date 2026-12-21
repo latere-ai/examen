@@ -73,11 +73,11 @@ type checkGrader struct {
 func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	slices.SortFunc(rows, func(a, b objects.Grading) int { return a.Position - b.Position })
 	first := rows[0]
-	endAll := func(state objects.GradingState, reason string, checks []checkGrader) error {
+	endAll := func(reason string, checks []checkGrader) error {
 		var errs []error
 		for _, c := range checks {
-			errs = append(errs, e.Store.Gradings().End(ctx, store.GradingEnd{ID: c.row.ID, State: state,
-				Record: objects.CheckRun{Grader: c.row.Grader, State: state, Reason: reason}}))
+			errs = append(errs, e.Store.Gradings().End(ctx, store.GradingEnd{ID: c.row.ID, State: objects.GradingNotRun,
+				Record: objects.CheckRun{Grader: c.row.Grader, State: objects.GradingNotRun, Reason: reason}}))
 		}
 		return errors.Join(errs...)
 	}
@@ -98,9 +98,9 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	why, ended := refusedRead(err)
 	switch {
 	case errors.Is(err, errEvidenceChanged):
-		return endAll(objects.GradingNotRun, "evidence_changed: "+err.Error(), checks)
+		return endAll("evidence_changed: "+err.Error(), checks)
 	case ended:
-		return endAll(objects.GradingNotRun, why, checks)
+		return endAll(why, checks)
 	case outage(err):
 		return wait(err)
 	case err != nil:
@@ -117,9 +117,9 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	why, ended = refusedRead(err)
 	switch {
 	case errors.Is(err, errEvidenceChanged):
-		return endAll(objects.GradingNotRun, "evidence_changed: "+err.Error(), checks)
+		return endAll("evidence_changed: "+err.Error(), checks)
 	case ended:
-		return endAll(objects.GradingNotRun, why, checks)
+		return endAll(why, checks)
 	case outage(err):
 		return wait(err)
 	case err != nil:
@@ -128,7 +128,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	for i := range checks {
 		files, why, err := e.checkFiles(ctx, r, checks[i].grader)
 		if reason, ended := refusedRead(err); ended {
-			return endAll(objects.GradingNotRun, reason, checks)
+			return endAll(reason, checks)
 		}
 		switch {
 		case outage(err):
@@ -140,7 +140,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	}
 	refs, refWhy, err := e.references(ctx, r)
 	if reason, ended := refusedRead(err); ended {
-		return endAll(objects.GradingNotRun, reason, checks)
+		return endAll(reason, checks)
 	}
 	switch {
 	case outage(err):
@@ -163,7 +163,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	why, ended = refusedRead(err)
 	switch {
 	case ended:
-		return endAll(objects.GradingNotRun, why, checks)
+		return endAll(why, checks)
 	case outage(err):
 		return wait(err)
 	case err != nil:
@@ -203,7 +203,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 		e.log().InfoContext(ctx, "a trial's checks wait for a place in the owner's sandbox limit", "trial", r.trial.ID)
 		return errors.Join(errs...)
 	case errors.As(err, &refused):
-		return endAll(objects.GradingNotRun, "Cella refused the check sandbox: "+refused.Error(), checks)
+		return endAll("Cella refused the check sandbox: "+refused.Error(), checks)
 	case outage(err):
 		return wait(err)
 	case err != nil:
@@ -237,9 +237,9 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	why, ended = refusedRead(writeErr)
 	switch {
 	case errors.Is(writeErr, errEvidenceChanged):
-		return endAll(objects.GradingNotRun, "evidence_changed: "+writeErr.Error(), checks)
+		return endAll("evidence_changed: "+writeErr.Error(), checks)
 	case ended:
-		return endAll(objects.GradingNotRun, why, checks)
+		return endAll(why, checks)
 	case outage(writeErr):
 		return wait(writeErr)
 	case writeErr != nil:
@@ -247,7 +247,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	case outage(putErr):
 		return wait(putErr)
 	case putErr != nil:
-		return endAll(objects.GradingNotRun, "the run's files were not written into the check sandbox: "+apierr.LogText(putErr), checks)
+		return endAll("the run's files were not written into the check sandbox: "+apierr.LogText(putErr), checks)
 	}
 	deadline := e.now().Add(limits.CheckTimeout)
 	keep := e.outputKeeper(r)

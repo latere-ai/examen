@@ -775,10 +775,10 @@ func modelMatches(glob, model string) bool {
 	return regexp.MustCompile("^" + strings.ReplaceAll(regexp.QuoteMeta(glob), `\*`, ".*") + "$").MatchString(model)
 }
 
-// limit is a 403 a limit of the allow made, with its figure.
-func limit(action, reason string, figure int, field string) error {
+// limit is a create's 403 for a limit of the allow, with its figure.
+func limit(reason string, figure int, field string) error {
 	f := float64(figure)
-	return &apierr.Error{Code: apierr.CodeForbidden, Reason: reason, Figure: &f, Field: field, Detail: action + ": the request is above the allow's " + reason}
+	return &apierr.Error{Code: apierr.CodeForbidden, Reason: reason, Figure: &f, Field: field, Detail: "experiment.create: the request is above the allow's " + reason}
 }
 
 func (s *Server) createExperiment(w http.ResponseWriter, r *http.Request, c access.Caller) error {
@@ -833,18 +833,18 @@ func (s *Server) createExperiment(w http.ResponseWriter, r *http.Request, c acce
 	parallelism := limits.DefaultParallelism
 	switch {
 	case in.Parallelism != nil && l.MaxParallelism > 0 && *in.Parallelism > l.MaxParallelism:
-		return limit(authorizer.ActionExperimentCreate, "max_parallelism", l.MaxParallelism, "parallelism")
+		return limit("max_parallelism", l.MaxParallelism, "parallelism")
 	case in.Parallelism != nil:
 		parallelism = *in.Parallelism
 	case l.MaxParallelism > 0:
 		parallelism = min(parallelism, l.MaxParallelism)
 	}
 	if l.MaxTrials > 0 && cells*trials > l.MaxTrials {
-		return limit(authorizer.ActionExperimentCreate, "max_trials", l.MaxTrials, "trials")
+		return limit("max_trials", l.MaxTrials, "trials")
 	}
 	for i, cb := range p.candBodies {
 		if len(l.Executors) > 0 && !slices.Contains(l.Executors, objects.ExecutorOf(cb.Kind)) {
-			return limit(authorizer.ActionExperimentCreate, "executors", len(l.Executors), "candidates["+itoa(i)+"]")
+			return limit("executors", len(l.Executors), "candidates["+itoa(i)+"]")
 		}
 	}
 	if name := judgeOutside(l.JudgeModels, p.resolved.Graders); name != "" {
@@ -1005,7 +1005,7 @@ func (s *Server) createExperiment(w http.ResponseWriter, r *http.Request, c acce
 	if err := s.Store.Experiments().Create(r.Context(), ne); err != nil {
 		if errors.Is(err, store.ErrActiveLimit) {
 			if l.MaxActiveExperiments > 0 && l.MaxActiveExperiments < limits.MaxActiveExperimentsPerOwner {
-				return limit(authorizer.ActionExperimentCreate, "max_active_experiments", l.MaxActiveExperiments, "")
+				return limit("max_active_experiments", l.MaxActiveExperiments, "")
 			}
 			return apierr.Exceeds("MAX_ACTIVE_EXPERIMENTS_PER_OWNER", "", "the owner holds MAX_ACTIVE_EXPERIMENTS_PER_OWNER (16) experiments neither complete nor canceled")
 		}

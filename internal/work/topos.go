@@ -201,20 +201,20 @@ func (e *Engine) token(ctx context.Context, exp objects.Experiment) (string, err
 }
 
 // refusal parks a cell blocked for a refusal of the minter or Topos, and
-// leaves an outage to the next tick. It answers whether err was handled.
-func (e *Engine) refusal(ctx context.Context, cell string, err error) (bool, error) {
+// leaves an outage to the next tick. Any other error is answered as it is.
+func (e *Engine) refusal(ctx context.Context, cell string, err error) error {
 	var mint *tokens.RefusedError
 	var core *topos.RefusedError
 	switch {
 	case errors.As(err, &mint):
-		return true, e.Store.Experiments().Park(ctx, cell, objects.CellBlocked, mint.Reason)
+		return e.Store.Experiments().Park(ctx, cell, objects.CellBlocked, mint.Reason)
 	case errors.As(err, &core):
-		return true, e.Store.Experiments().Park(ctx, cell, objects.CellBlocked, "topos_refused: "+cmpOr(core.Code, strconv.Itoa(core.Status)))
+		return e.Store.Experiments().Park(ctx, cell, objects.CellBlocked, "topos_refused: "+cmpOr(core.Code, strconv.Itoa(core.Status)))
 	case errors.Is(err, tokens.ErrUnavailable), errors.Is(err, topos.ErrUnavailable):
 		e.log().WarnContext(ctx, "the minter or Topos did not answer; the run waits", "cell", cell, "error", apierr.LogText(err))
-		return true, nil
+		return nil
 	}
-	return false, err
+	return err
 }
 
 func cmpOr(a, b string) string {
@@ -236,13 +236,11 @@ func (e *Engine) startRun(ctx context.Context, run toposRun, t objects.Trial) er
 	}
 	token, err := e.token(ctx, run.exp)
 	if err != nil {
-		_, err = e.refusal(ctx, run.cell.ID, err)
-		return err
+		return e.refusal(ctx, run.cell.ID, err)
 	}
 	body, err := e.sessionOf(ctx, token, run, t)
 	if err != nil {
-		_, err = e.refusal(ctx, run.cell.ID, err)
-		return err
+		return e.refusal(ctx, run.cell.ID, err)
 	}
 	s, err := e.Topos.Client.Create(ctx, token, t.ID, body)
 	if inFlight(err) {
@@ -252,8 +250,7 @@ func (e *Engine) startRun(ctx context.Context, run toposRun, t objects.Trial) er
 		return nil
 	}
 	if err != nil {
-		_, err = e.refusal(ctx, run.cell.ID, err)
-		return err
+		return e.refusal(ctx, run.cell.ID, err)
 	}
 	stop, err := e.Store.Experiments().Started(ctx, t.ID, s.ID, s.CreatedAt)
 	if err != nil {
@@ -363,8 +360,7 @@ func (e *Engine) sessionOf(ctx context.Context, token string, run toposRun, t ob
 func (e *Engine) followRun(ctx context.Context, run toposRun, t objects.Trial) error {
 	token, err := e.token(ctx, run.exp)
 	if err != nil {
-		_, err = e.refusal(ctx, run.cell.ID, err)
-		return err
+		return e.refusal(ctx, run.cell.ID, err)
 	}
 	x := e.Store.Experiments()
 	s, err := e.Topos.Client.Get(ctx, token, t.ExecutorRef)
@@ -374,8 +370,7 @@ func (e *Engine) followRun(ctx context.Context, run toposRun, t objects.Trial) e
 		return err
 	}
 	if err != nil {
-		_, err = e.refusal(ctx, run.cell.ID, err)
-		return err
+		return e.refusal(ctx, run.cell.ID, err)
 	}
 	late := t.StartedAt != nil && e.now().After(t.StartedAt.Add(deadline(run.task.TimeoutOf())))
 	if s.Status == topos.StatusRunning || (s.Status == topos.StatusIdle && s.StopReason == "") {
@@ -402,8 +397,7 @@ func (e *Engine) followRun(ctx context.Context, run toposRun, t objects.Trial) e
 		return err
 	}
 	if err != nil {
-		_, err = e.refusal(ctx, run.cell.ID, err)
-		return err
+		return e.refusal(ctx, run.cell.ID, err)
 	}
 	if !r.Done {
 		return nil
@@ -412,8 +406,7 @@ func (e *Engine) followRun(ctx context.Context, run toposRun, t objects.Trial) e
 		// A run that stopped idle is ended, so its machine is let go; the
 		// trial ends once Topos took the end.
 		if err := e.Topos.Client.End(ctx, token, s.ID, r.End); err != nil && !conflict(err) {
-			_, err = e.refusal(ctx, run.cell.ID, err)
-			return err
+			return e.refusal(ctx, run.cell.ID, err)
 		}
 	}
 	o := outcomeOf(run, s, r, events, ev)
