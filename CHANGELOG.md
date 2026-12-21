@@ -20,6 +20,8 @@ here is refused before it is pushed.
   forbidden`, reason `judge_models`, when a model judge of the suite calls a
   model none of the globs matches. Before, the member was read and had no
   effect.
+- Retrying a cell of a complete experiment starts one new comparison of each
+  pair. Each further retry used to double the number of comparisons.
 
 ## v0.10.1 - 2026-12-11
 

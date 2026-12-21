@@ -953,12 +953,14 @@ func (x experiments) RetryCell(ctx context.Context, cid string) (objects.Cell, e
 }
 
 // reopen moves a complete experiment back to running for a retried cell,
-// and starts a new automatic comparison of each pair a final one read.
+// and starts a new comparison beside the newest final one of each pair.
 func (c *change) reopen(ctx context.Context) error {
 	if err := c.experimentState(ctx, objects.ExperimentRunning); err != nil {
 		return err
 	}
-	rows, err := c.tx.Query(ctx, `SELECT `+comparisonColumns+` FROM comparisons WHERE experiment = $1 AND `+keptComparisons+` AND final`, c.e.ID)
+	rows, err := c.tx.Query(ctx, `SELECT DISTINCT ON (candidate, baseline, reference_candidate, task, reference_task, automatic, declared) `+comparisonColumns+`
+		FROM comparisons WHERE experiment = $1 AND `+keptComparisons+` AND final
+		ORDER BY candidate, baseline, reference_candidate, task, reference_task, automatic, declared, created_at DESC, id DESC`, c.e.ID)
 	if err != nil {
 		return fmt.Errorf("postgres: reading final comparisons: %w", err)
 	}

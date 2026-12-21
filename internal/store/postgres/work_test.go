@@ -623,6 +623,40 @@ func TestLapsesLeasesAndReopensFailWhole(t *testing.T) {
 	})
 }
 
+// Each retry of a cell of a complete experiment starts one comparison of a
+// pair, however many final ones the pair has.
+func TestEachRetryComparesAPairOnce(t *testing.T) {
+	w := newWorld(t)
+	p := w.plan()
+	ctx := t.Context()
+	x := w.st.Experiments()
+	eid, cells := w.running(ctx, p, 1)
+	for _, cell := range cells {
+		if err := x.Park(ctx, cell, objects.CellBlocked, "smoke_infra_failed"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func() (n int) {
+		w.scanIn(ctx, &n, `SELECT count(*) FROM comparisons WHERE experiment = $1`, eid)
+		return n
+	}
+	pairs := count()
+	if pairs == 0 {
+		t.Fatal("the experiment compares no pair")
+	}
+	for retry := 1; retry <= 3; retry++ {
+		if _, err := x.RetryCell(ctx, cells[1]); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.Park(ctx, cells[1], objects.CellBlocked, "smoke_infra_failed"); err != nil {
+			t.Fatal(err)
+		}
+		if n := count(); n != pairs*(retry+1) {
+			t.Fatalf("%d comparisons of %d pairs after %d retries", n, pairs, retry)
+		}
+	}
+}
+
 // A computed comparison keeps the analysis's record with the time it was
 // computed, the variable and declared provenance the analysis resolved,
 // and the measurements it read; a record that resolves none keeps the
