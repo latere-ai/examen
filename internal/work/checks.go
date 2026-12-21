@@ -468,7 +468,7 @@ func (e *Engine) writeArchive(ctx context.Context, w io.Writer, token string, r 
 	a.file("examen/transcript.jsonl", 0o644, r.ev.Log)
 	a.file("examen/final_message.txt", 0o644, []byte(r.ev.FinalMessage))
 	for _, f := range refs {
-		a.file("examen/reference/"+f.name, int64(0o444)&^0o222, f.data)
+		a.file("examen/reference/"+f.name, 0o444, f.data)
 	}
 	for _, c := range checks {
 		base := "examen/check-files/" + graderDir(c.row.Grader)
