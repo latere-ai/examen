@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/examen/internal/id"
 )
 
 func mustCompare(t *testing.T, in Input) Comparison {
@@ -21,6 +23,25 @@ func mustCompare(t *testing.T, in Input) Comparison {
 		t.Fatal(err)
 	}
 	return c
+}
+
+// inputsDocument returns a comparison's inputs document as canonical JSON,
+// and its digest.
+func inputsDocument(in Input) ([]byte, string, error) {
+	c, err := newComputer(in)
+	if err != nil {
+		return nil, "", err
+	}
+	b, err := json.Marshal(c.inputsDocument(), id.RenderOptions)
+	if err != nil {
+		return nil, "", fmt.Errorf("rendering the inputs document: %w", err)
+	}
+	canon, err := id.Canonical(b)
+	if err != nil {
+		return nil, "", err
+	}
+	digest, err := id.DigestJSON(canon)
+	return canon, digest, err
 }
 
 func TestVerdictRule(t *testing.T) {
@@ -835,7 +856,7 @@ func TestTaxonomyReads(t *testing.T) {
 	if r.Method != methodFFH || r.Statistic != statTableProb {
 		t.Errorf("method %s", r.Method)
 	}
-	doc, _, err := InputsDocument(in)
+	doc, _, err := inputsDocument(in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1164,7 +1185,7 @@ func TestInvalidInput(t *testing.T) {
 	if _, err := Compare(in); !errors.Is(err, ErrParameters) {
 		t.Errorf("a level of 1: %v", err)
 	}
-	if _, _, err := InputsDocument(in); !errors.Is(err, ErrParameters) {
+	if _, _, err := inputsDocument(in); !errors.Is(err, ErrParameters) {
 		t.Errorf("inputs document: %v", err)
 	}
 }

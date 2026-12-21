@@ -30,21 +30,12 @@ import (
 	"latere.ai/x/examen/internal/remote"
 )
 
-// The phases of a sandbox the client reads.
-const (
-	PhaseRunning = "Running"
-	PhaseFailed  = "Failed"
-	PhaseLost    = "Lost"
-	PhaseStopped = "Stopped"
-)
+// PhaseRunning is the phase of a sandbox that runs commands.
+const PhaseRunning = "Running"
 
 // CodeQuotaExceeded is Cella's refusal of a create past the owner's
 // sandbox limit: the check sandbox waits for a place, as a run does.
 const CodeQuotaExceeded = "quota_exceeded"
-
-// CodeNameTaken is Cella's refusal of a create under a name the owner
-// already holds.
-const CodeNameTaken = "conflict"
 
 // callTimeout bounds a call other than a held create and an exec, which
 // carry their own bound.
@@ -195,13 +186,6 @@ func (c *Client) Create(ctx context.Context, token string, s Spec, hold time.Dur
 	var w wire
 	path := "/sandboxes?wait=1&timeout=" + url.QueryEscape(hold.String())
 	err = c.call(ctx, token, http.MethodPost, path, "application/json", raw, hold+callTimeout, &w)
-	return w.sandbox(), err
-}
-
-// Get reads a sandbox by its id or its name.
-func (c *Client) Get(ctx context.Context, token, ref string) (Sandbox, error) {
-	var w wire
-	err := c.call(ctx, token, http.MethodGet, "/sandboxes/"+url.PathEscape(ref), "", nil, callTimeout, &w)
 	return w.sandbox(), err
 }
 

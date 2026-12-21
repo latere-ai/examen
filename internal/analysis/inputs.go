@@ -224,25 +224,6 @@ func documentDigest(doc any) (string, error) {
 	return id.DigestJSON(b)
 }
 
-// InputsDocument returns a comparison's inputs document as canonical JSON,
-// and its digest.
-func InputsDocument(in Input) ([]byte, string, error) {
-	c, err := newComputer(in)
-	if err != nil {
-		return nil, "", err
-	}
-	b, err := json.Marshal(c.inputsDocument(), id.RenderOptions)
-	if err != nil {
-		return nil, "", fmt.Errorf("analysis: rendering the inputs document: %w", err)
-	}
-	canon, err := id.Canonical(b)
-	if err != nil {
-		return nil, "", err
-	}
-	digest, err := id.DigestJSON(canon)
-	return canon, digest, err
-}
-
 // MeasurementsRead are the ids of the measurements a comparison of the
 // input reads, sorted and each once: the trial-level values of both sides'
 // inputs documents and each side's candidate-level values. They are what

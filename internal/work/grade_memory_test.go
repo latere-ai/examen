@@ -186,7 +186,7 @@ func TestTwoLargeRunsGradedAtOnce(t *testing.T) {
 	for _, b := range benches {
 		wg.Go(func() {
 			for range 2 {
-				if err := b.e.Grade(t.Context()); err != nil {
+				if err := gradeRound(t.Context(), b.e); err != nil {
 					t.Error(err)
 				}
 			}

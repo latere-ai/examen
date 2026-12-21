@@ -4,6 +4,7 @@
 package cella
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -36,9 +37,11 @@ func TestTheClient(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/environments/sandboxes":
 			create = nil
 			_ = json.Unmarshal(body, &create)
+			if bytes.Contains(body, []byte(`"again"`)) {
+				_, _ = io.WriteString(w, `{"spec":{"image":"base@sha256:aa"},"status":{"id":"sbx_2","phase":"Failed","reason":"Exited"}}`)
+				return
+			}
 			_, _ = io.WriteString(w, `{"spec":{"image":"base@sha256:aa","workspace":{"path":"/workspace"}},"status":{"id":"sbx_1","phase":"Running"}}`)
-		case r.Method == http.MethodGet:
-			_, _ = io.WriteString(w, `{"spec":{"image":"base@sha256:aa"},"status":{"id":"sbx_1","phase":"Failed","reason":"Exited"}}`)
 		case r.Method == http.MethodPut:
 			// The archive is streamed: chunked, with no length declared.
 			if r.Header.Get("Content-Type") != "application/x-tar" || string(body) != "tar" || !slices.Contains(r.TransferEncoding, "chunked") {
@@ -67,17 +70,18 @@ func TestTheClient(t *testing.T) {
 		t.Fatalf("the manifest's version is not the server's: %v", create["apiVersion"])
 	}
 	first := create
-	if _, err := c.Create(ctx, "tok", Spec{Name: "again", Environment: "default", TTL: time.Hour}, time.Minute); err != nil || got[len(got)-1] != "POST /v1/environments/sandboxes?wait=1&timeout=1m0s" {
+	sb, err = c.Create(ctx, "tok", Spec{Name: "again", Environment: "default", TTL: time.Hour}, time.Minute)
+	if err != nil || got[len(got)-1] != "POST /v1/environments/sandboxes?wait=1&timeout=1m0s" {
 		t.Fatalf("a second create read the version again: %v %v", got, err)
+	}
+	if sb != (Sandbox{ID: "sbx_2", Image: "base@sha256:aa", Workspace: "/workspace", Phase: "Failed", Reason: "Exited"}) {
+		t.Fatalf("a sandbox that did not start: %+v", sb)
 	}
 	got, create = append(got[:2], got[3:]...), first
 	spec := create["spec"].(map[string]any)
 	if spec["network"].(map[string]any)["egress"].(map[string]any)["mode"] != "none" || spec["image"] != "base" || spec["environment"] != "default" ||
 		spec["lifecycle"].(map[string]any)["ttl"] != "1h0m0s" || create["metadata"].(map[string]any)["labels"].(map[string]any)["a"] != "b" {
 		t.Fatalf("the manifest: %v", create)
-	}
-	if sb, err := c.Get(ctx, "tok", "sbx_1"); err != nil || sb.Phase != PhaseFailed || sb.Reason != "Exited" || sb.Workspace != "/workspace" {
-		t.Fatalf("get: %+v %v", sb, err)
 	}
 	if err := c.PutTar(ctx, "tok", "sbx_1", "/workspace", io.MultiReader(strings.NewReader("tar")), 3); err != nil {
 		t.Fatal(err)
@@ -94,7 +98,7 @@ func TestTheClient(t *testing.T) {
 			t.Fatalf("delete %s: %v", id, err)
 		}
 	}
-	if !strings.Contains(got[1], "wait=1") || !strings.Contains(got[3], "dest=%2Fworkspace") {
+	if !strings.Contains(got[1], "wait=1") || !strings.Contains(got[2], "dest=%2Fworkspace") {
 		t.Fatalf("the calls: %v", got)
 	}
 }
@@ -121,7 +125,7 @@ func TestRefusalsAndOutages(t *testing.T) {
 	}
 	for _, s := range []int{http.StatusTooManyRequests, http.StatusBadGateway} {
 		status = s
-		if _, err := c.Get(t.Context(), "tok", "sbx"); !errors.Is(err, ErrUnavailable) {
+		if _, err := c.Create(t.Context(), "tok", Spec{TTL: time.Minute}, time.Second); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("%d: %v", s, err)
 		}
 	}

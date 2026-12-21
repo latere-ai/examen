@@ -54,11 +54,11 @@ func TestDeclaredComparison(t *testing.T) {
 	}
 	// The inputs documents: one that is not declared names no D, so its
 	// digest is what it was before declared comparisons existed.
-	docPlain, _, err := InputsDocument(mk())
+	docPlain, _, err := inputsDocument(mk())
 	if err != nil {
 		t.Fatal(err)
 	}
-	docDeclared, _, err := InputsDocument(in)
+	docDeclared, _, err := inputsDocument(in)
 	if err != nil {
 		t.Fatal(err)
 	}

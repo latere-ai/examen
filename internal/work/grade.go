@@ -112,20 +112,15 @@ const gradeOutages = 30
 type pool struct {
 	slots chan struct{}
 	wg    sync.WaitGroup
-	// collect keeps each job's error for the round that waits on them;
-	// the loop leaves it off, since a job logs its own.
-	collect bool
-	mu      sync.Mutex
-	errs    []error
 }
 
 // newPool makes a pool of the replica's Workers, at least one.
-func (e *Engine) newPool(collect bool) *pool {
+func (e *Engine) newPool() *pool {
 	n := 1
 	if e.Grading != nil {
 		n = max(e.Grading.Workers, 1)
 	}
-	return &pool{slots: make(chan struct{}, n), collect: collect}
+	return &pool{slots: make(chan struct{}, n)}
 }
 
 // take claims a slot without waiting, and reports whether there was one.
@@ -141,21 +136,12 @@ func (p *pool) take() bool {
 // free is how many slots no job holds.
 func (p *pool) free() int { return cap(p.slots) - len(p.slots) }
 
-// Grade runs one round of the gradings due: each trial's checks together in
-// one check sandbox, and each judgment on its own, at most Workers at once,
-// and answers once every one it took ended or waits.
-func (e *Engine) Grade(ctx context.Context) error {
-	p := e.newPool(true)
-	err := e.round(ctx, p)
-	p.wg.Wait()
-	return errors.Join(err, errors.Join(p.errs...))
-}
-
-// round starts the due gradings that a free slot of p can run and returns
-// without waiting for them: p.wg counts the jobs it started. A slot is
-// taken before a job's rows are held, and when none is free the round
-// stops, so a grading it cannot start stays due for the next round
-// instead of sitting held until its hold lapses.
+// round starts the due gradings that a free slot of p can run, each trial's
+// checks together in one check sandbox and each judgment on its own, and
+// returns without waiting for them: p.wg counts the jobs it started. A slot
+// is taken before a job's rows are held, and when none is free the round
+// stops, so a grading it cannot start stays due for the next round instead
+// of sitting held until its hold lapses.
 func (e *Engine) round(ctx context.Context, p *pool) error {
 	g := e.Grading
 	if g == nil || (!g.Checks() && !g.Judges()) {
@@ -217,15 +203,8 @@ func (e *Engine) round(ctx context.Context, p *pool) error {
 		p.wg.Add(1)
 		go func() {
 			defer func() { <-p.slots; p.wg.Done() }()
-			err := e.runJob(ctx, rows)
-			if err == nil {
-				return
-			}
-			e.log().WarnContext(ctx, "a grading did not end; it is taken again", "trial", rows[0].Trial, "grader", rows[0].Grader, "error", apierr.LogText(err))
-			if p.collect {
-				p.mu.Lock()
-				p.errs = append(p.errs, err)
-				p.mu.Unlock()
+			if err := e.runJob(ctx, rows); err != nil {
+				e.log().WarnContext(ctx, "a grading did not end; it is taken again", "trial", rows[0].Trial, "grader", rows[0].Grader, "error", apierr.LogText(err))
 			}
 		}()
 	}
@@ -250,7 +229,7 @@ func (e *Engine) runJob(ctx context.Context, rows []objects.Grading) error {
 // check or judgment holds up no other run. It returns once the gradings it
 // started ended, so none writes after the caller closes the store.
 func (e *Engine) GradeLoop(ctx context.Context, every time.Duration) {
-	p := e.newPool(false)
+	p := e.newPool()
 	defer p.wg.Wait()
 	tick := time.NewTicker(every)
 	defer tick.Stop()

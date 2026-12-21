@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -94,9 +95,28 @@ func (b *bench) release(t *testing.T) {
 	}
 }
 
+// gradeRound runs one round of e's due gradings to its end, and answers the
+// errors of the round and of each grading it ran.
+func gradeRound(ctx context.Context, e *Engine) error {
+	var mu sync.Mutex
+	var errs []error
+	kept := *e
+	kept.job = func(ctx context.Context, rows []objects.Grading) error {
+		err := e.runJob(ctx, rows)
+		mu.Lock()
+		defer mu.Unlock()
+		errs = append(errs, err)
+		return err
+	}
+	p := kept.newPool()
+	err := kept.round(ctx, p)
+	p.wg.Wait()
+	return errors.Join(err, errors.Join(errs...))
+}
+
 func (b *bench) grade(t *testing.T) {
 	t.Helper()
-	if err := b.e.Grade(t.Context()); err != nil {
+	if err := gradeRound(t.Context(), b.e); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -500,7 +520,7 @@ func TestTheCheckSandboxsTroubles(t *testing.T) {
 	pending := func(b *bench) bool { return b.gradings(t)[0].State == objects.GradingPending }
 
 	b := newBench(t, st)
-	b.cl.phase = cella.PhaseFailed
+	b.cl.phase = "Failed"
 	b.grade(t)
 	if !pending(b) || len(b.cl.deleted) != 1 {
 		t.Fatalf("a sandbox that did not start: %+v, %d deleted", b.gradings(t)[0], len(b.cl.deleted))
@@ -704,7 +724,7 @@ func TestAStoreThatDoesNotAnswer(t *testing.T) {
 		set(f)
 		b.e.Store = f
 		for range 2 {
-			err := b.e.Grade(t.Context())
+			err := gradeRound(t.Context(), b.e)
 			if name == "versions" || name == "trials" || name == "experiment" || name == "cell" || name == "hold" {
 				if !errors.Is(err, errStoreDown) {
 					t.Fatalf("%s: the round answered %v", name, err)

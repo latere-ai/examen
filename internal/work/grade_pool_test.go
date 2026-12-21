@@ -155,7 +155,7 @@ func TestRoundHoldsNoGradingItCannotStart(t *testing.T) {
 	for _, id := range []string{"a", "b", "c"} {
 		q.add(id)
 	}
-	p := e.newPool(true)
+	p := e.newPool()
 	if err := e.round(t.Context(), p); err != nil {
 		t.Fatal(err)
 	}

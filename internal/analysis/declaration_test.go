@@ -72,14 +72,14 @@ func TestGeneralDeclaration(t *testing.T) {
 	if !slices.Equal(c.Variable, []string{FieldTaskHash}) || !c.SingleVariable || c.Exploratory || c.Correction.Primary != m.Digest || c.Correction.Declared != 3 {
 		t.Fatalf("the comparison %v %v %v %+v", c.Variable, c.SingleVariable, c.Exploratory, c.Correction)
 	}
-	doc, _, err := InputsDocument(in)
+	doc, _, err := inputsDocument(in)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Contains(doc, []byte(`"declaration":{"by":["volition"],"levels":["build","do"],"metric":"sha256:kind","variable":"object","where":{}}`)) {
 		t.Fatalf("the inputs document lacks the declaration: %s", doc)
 	}
-	legacy, _, err := InputsDocument(pairInput(m, map[string][]any{"t1": strs("a")}, map[string][]any{"t1": strs("b")}))
+	legacy, _, err := inputsDocument(pairInput(m, map[string][]any{"t1": strs("a")}, map[string][]any{"t1": strs("b")}))
 	if err != nil || bytes.Contains(legacy, []byte(`"declaration"`)) {
 		t.Fatalf("a comparison of no declaration carries one: %v", err)
 	}

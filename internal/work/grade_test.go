@@ -497,7 +497,7 @@ func TestEvalsGradesARun(t *testing.T) {
 	}
 
 	// The first round runs the checks and holds the judge until they end.
-	if err := e.Grade(ctx); err != nil {
+	if err := gradeRound(ctx, e); err != nil {
 		t.Fatal(err)
 	}
 	if len(cl.manifests) != 1 || len(cl.execs) != 2 || len(lx.calls) != 0 || len(cl.deleted) != 1 {
@@ -546,7 +546,7 @@ func TestEvalsGradesARun(t *testing.T) {
 	}
 
 	// The second round runs the judge on its own Key.
-	if err := e.Grade(ctx); err != nil {
+	if err := gradeRound(ctx, e); err != nil {
 		t.Fatal(err)
 	}
 	if len(lx.calls) != 1 || lx.labels[0] != "examen.trial="+trial.ID || !strings.HasPrefix(lx.keys[0], "lux_value") {
@@ -632,7 +632,7 @@ func TestGradingsThatCannotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := e.Grade(ctx); err != nil {
+		if err := gradeRound(ctx, e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -673,7 +673,7 @@ func TestGradingsThatCannotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := e3.Grade(ctx); err != nil {
+		if err := gradeRound(ctx, e3); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -711,7 +711,7 @@ func TestGradingsThatCannotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := e2.Grade(ctx); err != nil {
+		if err := gradeRound(ctx, e2); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -748,7 +748,7 @@ func TestGradingWaitsOutAnOutage(t *testing.T) {
 		t.Fatal(err)
 	}
 	fs.outage = true
-	if err := e.Grade(ctx); err != nil {
+	if err := gradeRound(ctx, e); err != nil {
 		t.Fatal(err)
 	}
 	trial := trialsOf(t, st, g.eid)[0]
@@ -765,13 +765,13 @@ func TestGradingWaitsOutAnOutage(t *testing.T) {
 		}
 	}
 	fs.outage, cl.refuse = false, cella.CodeQuotaExceeded
-	if err := e.Grade(ctx); err != nil {
+	if err := gradeRound(ctx, e); err != nil {
 		t.Fatal(err)
 	}
 	if list, _ = st.Gradings().OfTrials(ctx, []string{trial.ID}); list[0].State != objects.GradingPending || len(cl.manifests) != 0 {
 		t.Fatalf("a sandbox limit ended the checks: %+v", list)
 	}
-	if e2 := (&Engine{}); e2.Grade(ctx) != nil || (&Grading{}).Checks() || (*Grading)(nil).Judges() {
+	if e2 := (&Engine{}); gradeRound(ctx, e2) != nil || (&Grading{}).Checks() || (*Grading)(nil).Judges() {
 		t.Fatal("an engine with no grading graded")
 	}
 	if id, seq, ok := sessionRef("topos/sessions/ses_1/events@12"); !ok || id != "ses_1" || seq != 12 {
@@ -867,7 +867,7 @@ func TestCheckCallsCarryAFreshOwnerToken(t *testing.T) {
 			if err := e.Tick(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if err := e.Grade(ctx); err != nil {
+			if err := gradeRound(ctx, e); err != nil {
 				t.Fatal(err)
 			}
 			if len(cl.execs) != 2 || len(cl.deleted) != 1 || cl.deleted[0] != "sbx_1" {

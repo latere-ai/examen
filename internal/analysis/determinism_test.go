@@ -182,7 +182,7 @@ func TestRecomputeFromRecordedInputs(t *testing.T) {
 	if !bytes.Equal(ja, jb) {
 		t.Error("the same inputs in another order gave another comparison")
 	}
-	_, digest, err := InputsDocument(in)
+	_, digest, err := inputsDocument(in)
 	if err != nil {
 		t.Fatal(err)
 	}
