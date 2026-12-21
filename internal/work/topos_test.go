@@ -416,7 +416,9 @@ func TestToposLostAndLateSessions(t *testing.T) {
 	}
 
 	// An ended session whose log does not decode leaves its trial running
-	// until the trial's deadline, and no longer.
+	// until the trial's deadline, and no longer. The clock is back beside
+	// the time the stub's sessions start at.
+	clock = clock.Add(-2 * time.Hour)
 	unread, _ := seedTopos(ctx, t, st, 1)
 	if err := e.Tick(ctx); err != nil {
 		t.Fatal(err)
