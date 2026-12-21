@@ -64,15 +64,15 @@ func storeError(err error, m missing) error {
 // allowed asks a question about a stored object and answers a deny with
 // the route's 404, byte for byte the answer for an object that does not
 // exist.
-func (s *Server) allowed(r *http.Request, c access.Caller, action, objectID string, members map[string]any, m missing) (access.Decision, error) {
+func (s *Server) allowed(r *http.Request, c access.Caller, action, objectID string, members map[string]any, m missing) error {
 	d, err := s.ask(r, c, access.Ask(r, action, access.Resource(action, objectID, members)))
 	if err != nil {
-		return d, err
+		return err
 	}
 	if !d.Allow {
-		return d, m.err()
+		return m.err()
 	}
-	return d, nil
+	return nil
 }
 
 // permitted asks a question that names no stored object and answers the

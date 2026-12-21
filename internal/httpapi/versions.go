@@ -426,7 +426,7 @@ func readHandler(k kindRoute) func(*Server, http.ResponseWriter, *http.Request, 
 		if err != nil {
 			return err
 		}
-		if _, err := s.allowed(r, c, k.read, v.ID, readMembers(k, v, c), k.missing(ref)); err != nil {
+		if err := s.allowed(r, c, k.read, v.ID, readMembers(k, v, c), k.missing(ref)); err != nil {
 			return err
 		}
 		out, err := v.Answer()
@@ -450,7 +450,7 @@ func historyHandler(k kindRoute) func(*Server, http.ResponseWriter, *http.Reques
 		if err != nil {
 			return err
 		}
-		if _, err := s.allowed(r, c, k.read, cur.ID, readMembers(k, cur, c), k.missing(name)); err != nil {
+		if err := s.allowed(r, c, k.read, cur.ID, readMembers(k, cur, c), k.missing(name)); err != nil {
 			return err
 		}
 		list, err := s.Store.Versions().History(r.Context(), k.kind, cur.Owner, cur.Name, store.Page{After: p.After, Limit: p.Limit})

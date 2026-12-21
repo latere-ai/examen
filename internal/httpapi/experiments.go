@@ -81,8 +81,7 @@ func (s *Server) experimentAs(r *http.Request, c access.Caller, eid, action stri
 	}
 	m := experimentMembers(e, c)
 	maps.Copy(m, extra)
-	_, err = s.allowed(r, c, action, e.ID, m, miss)
-	return e, err
+	return e, s.allowed(r, c, action, e.ID, m, miss)
 }
 
 // readExperiment reads an experiment the caller may read.
@@ -1085,7 +1084,7 @@ func (s *Server) cancelExperiment(w http.ResponseWriter, r *http.Request, c acce
 		return storeError(err, miss)
 	}
 	members := map[string]any{authorizer.FieldOwner: e.Owner, authorizer.FieldSuite: e.Suite, authorizer.FieldState: e.State}
-	if _, err := s.allowed(r, c, authorizer.ActionExperimentCancel, e.ID, members, miss); err != nil {
+	if err := s.allowed(r, c, authorizer.ActionExperimentCancel, e.ID, members, miss); err != nil {
 		return err
 	}
 	out, err := s.Store.Experiments().Cancel(r.Context(), e.ID)

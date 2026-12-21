@@ -534,7 +534,7 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, c access.Caller)
 	members := experimentMembers(e, c)
 	members[authorizer.FieldCandidate], members[authorizer.FieldHarness] = cell.Candidate, harness
 	members[authorizer.FieldTrial], members[authorizer.FieldLease], members[authorizer.FieldOutcome] = t.ID, in.Lease, in.Outcome
-	if _, err := s.allowed(r, c, authorizer.ActionTrialSubmit, e.ID, members, miss); err != nil {
+	if err := s.allowed(r, c, authorizer.ActionTrialSubmit, e.ID, members, miss); err != nil {
 		return err
 	}
 	if in.Lease == "" {
@@ -772,7 +772,7 @@ func (s *Server) askLease(r *http.Request, c access.Caller) (leaseAsk, error) {
 	if a.candidate != "" {
 		members[authorizer.FieldCandidate], members[authorizer.FieldHarness] = a.candidate, harness
 	}
-	if _, err := s.allowed(r, c, authorizer.ActionTrialLease, e.ID, members, miss); err != nil {
+	if err := s.allowed(r, c, authorizer.ActionTrialLease, e.ID, members, miss); err != nil {
 		return leaseAsk{}, err
 	}
 	return a, nil

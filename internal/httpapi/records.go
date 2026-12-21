@@ -136,8 +136,7 @@ func (s *Server) namedExperiment(r *http.Request, c access.Caller, field, eid st
 // readBaseline answers whether the caller may read a stored baseline
 // record; a deny is miss, the route's 404.
 func (s *Server) readBaseline(r *http.Request, c access.Caller, b objects.Baseline, miss missing) error {
-	_, err := s.allowed(r, c, authorizer.ActionBaselineRead, b.ID, baselineMembers(b, c), miss)
-	return err
+	return s.allowed(r, c, authorizer.ActionBaselineRead, b.ID, baselineMembers(b, c), miss)
 }
 
 func (s *Server) currentBaseline(w http.ResponseWriter, r *http.Request, c access.Caller) error {
@@ -415,8 +414,7 @@ func (s *Server) readTaxonomy(r *http.Request, c access.Caller, t objects.Taxono
 	if t.Suite.Owner != c.Subject {
 		m[authorizer.FieldShared], m[authorizer.FieldPinned] = false, false
 	}
-	_, err := s.allowed(r, c, authorizer.ActionTaxonomyRead, objectID, m, miss)
-	return err
+	return s.allowed(r, c, authorizer.ActionTaxonomyRead, objectID, m, miss)
 }
 
 func (s *Server) currentTaxonomy(w http.ResponseWriter, r *http.Request, c access.Caller) error {
