@@ -21,6 +21,7 @@ import (
 
 	"latere.ai/x/examen/internal/limits"
 	"latere.ai/x/examen/internal/objects"
+	"latere.ai/x/examen/internal/remote"
 	"latere.ai/x/examen/internal/store"
 )
 
@@ -399,7 +400,7 @@ func ReadAnswer(resp lux.Response, produces []Produced) Answer {
 		return malformed("the answer called " + calls[0].Name)
 	}
 	var input map[string]jsontext.Value
-	if err := json.UnmarshalDecode(jsontext.NewDecoder(bytes.NewReader(calls[0].Args), foreignJSON), &input, foreignJSON); err != nil || input == nil {
+	if err := json.UnmarshalDecode(jsontext.NewDecoder(bytes.NewReader(calls[0].Args), remote.ForeignJSON), &input, remote.ForeignJSON); err != nil || input == nil {
 		return malformed("the call's input is not one JSON object")
 	}
 	names := map[string]bool{}
@@ -422,7 +423,7 @@ func ReadAnswer(resp lux.Response, produces []Produced) Answer {
 			Rationale *string `json:"rationale"`
 		}
 		var shape map[string]jsontext.Value
-		if err := json.Unmarshal(raw, &shape, foreignJSON); err != nil || shape == nil {
+		if err := json.Unmarshal(raw, &shape, remote.ForeignJSON); err != nil || shape == nil {
 			return malformed(p.Metric.Name + " is not {value, rationale}")
 		}
 		for k := range shape {
@@ -430,7 +431,7 @@ func ReadAnswer(resp lux.Response, produces []Produced) Answer {
 				return malformed(p.Metric.Name + "." + k + " is no member of {value, rationale}")
 			}
 		}
-		if err := json.Unmarshal(raw, &member, foreignJSON); err != nil {
+		if err := json.Unmarshal(raw, &member, remote.ForeignJSON); err != nil {
 			return malformed(p.Metric.Name + " is not {value, rationale}")
 		}
 		switch {

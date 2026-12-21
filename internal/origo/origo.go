@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -28,6 +27,8 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/otel"
+
+	"latere.ai/x/examen/internal/remote"
 )
 
 // callTimeout bounds one call to Origo.
@@ -211,12 +212,12 @@ func (c *Client) read(ctx context.Context, token, u string, limit int64) ([]byte
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, fmt.Errorf("origo: build the request: %w", scrub(err))
+		return nil, fmt.Errorf("origo: build the request: %w", remote.Scrub(err))
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnavailable, scrub(err))
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, remote.Scrub(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -227,7 +228,7 @@ func (c *Client) read(ctx context.Context, token, u string, limit int64) ([]byte
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("%w: read the answer: %w", ErrUnavailable, scrub(err))
+		return nil, fmt.Errorf("%w: read the answer: %w", ErrUnavailable, remote.Scrub(err))
 	}
 	if int64(len(raw)) > limit {
 		return nil, &TooLargeError{Size: int64(len(raw))}
@@ -249,17 +250,4 @@ func answerError(resp *http.Response) error {
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	_ = json.Unmarshal(raw, &e)
 	return &RefusedError{Status: resp.StatusCode, Code: e.Error.Code}
-}
-
-// scrub is err without the request's address.
-func scrub(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		err = ue.Err
-	}
-	var op *net.OpError
-	if errors.As(err, &op) && op.Err != nil {
-		return op.Err
-	}
-	return err
 }

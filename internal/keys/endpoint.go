@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -19,6 +18,8 @@ import (
 
 	"latere.ai/x/pkg/authz"
 	"latere.ai/x/pkg/otel"
+
+	"latere.ai/x/examen/internal/remote"
 )
 
 // answerLimit bounds one answer of the key endpoint: a Key is a few hundred
@@ -203,10 +204,10 @@ func (e *Endpoint) call(ctx context.Context, method, path string, in, out any) e
 		if err == nil {
 			break
 		}
-		if attempt == 0 && connectionFailure(err) && ctx.Err() == nil {
+		if attempt == 0 && remote.Unreached(err) && ctx.Err() == nil {
 			continue
 		}
-		return fmt.Errorf("%w: %s %s: %w", ErrUnavailable, method, path, scrub(err))
+		return fmt.Errorf("%w: %s %s: %w", ErrUnavailable, method, path, remote.Scrub(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, answerLimit))
@@ -241,26 +242,4 @@ func (e *Endpoint) call(ctx context.Context, method, path string, in, out any) e
 		return ErrNoKey
 	}
 	return fmt.Errorf("%w: %s %s answered %d", ErrUnavailable, method, path, resp.StatusCode)
-}
-
-// connectionFailure reports whether err is a failure to reach the
-// endpoint, the one failure retried.
-func connectionFailure(err error) bool {
-	var op *net.OpError
-	return errors.As(err, &op) && op.Op == "dial"
-}
-
-// scrub is err without the request's address: a *url.Error carries the
-// URL and a *net.OpError the host and port, and the endpoint's address is
-// in no error.
-func scrub(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		err = ue.Err
-	}
-	var op *net.OpError
-	if errors.As(err, &op) && op.Err != nil {
-		return op.Err
-	}
-	return err
 }

@@ -20,6 +20,7 @@ import (
 
 	"latere.ai/x/examen/internal/limits"
 	"latere.ai/x/examen/internal/objects"
+	"latere.ai/x/examen/internal/remote"
 	"latere.ai/x/examen/internal/store"
 )
 
@@ -86,20 +87,11 @@ func ReadCheck(produces []Produced, e Exit) CheckResult {
 	return CheckResult{State: objects.GradingOK, Values: values}
 }
 
-// foreignJSON reads JSON the service did not write: a check's stdout and a
-// model's tool input. A repeated member keeps its last value, bytes that
-// are not UTF-8 read as U+FFFD and a member name matches in any letter case.
-var foreignJSON = json.JoinOptions(
-	jsontext.AllowDuplicateNames(true),
-	jsontext.AllowInvalidUTF8(true),
-	json.MatchCaseInsensitiveNames(true),
-)
-
 // readValue reads one metric value; a reason is why the value is not one
 // this service reads, such as a number out of the range of a float64.
 func readValue(raw jsontext.Value) (any, string) {
 	var v any
-	if err := json.Unmarshal(raw, &v, foreignJSON); err != nil {
+	if err := json.Unmarshal(raw, &v, remote.ForeignJSON); err != nil {
 		return nil, "the value is not a number this service reads"
 	}
 	return v, ""
@@ -108,9 +100,9 @@ func readValue(raw jsontext.Value) (any, string) {
 // readMetrics reads the JSON form's one object; a reason is why it is not
 // one the grader's metrics admit.
 func readMetrics(produces []Produced, out string) ([]store.Measured, string) {
-	dec := jsontext.NewDecoder(strings.NewReader(out), foreignJSON)
+	dec := jsontext.NewDecoder(strings.NewReader(out), remote.ForeignJSON)
 	var top map[string]jsontext.Value
-	if err := json.UnmarshalDecode(dec, &top, foreignJSON); err != nil || top == nil {
+	if err := json.UnmarshalDecode(dec, &top, remote.ForeignJSON); err != nil || top == nil {
 		return nil, "stdout is not one JSON object"
 	}
 	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
@@ -126,7 +118,7 @@ func readMetrics(produces []Produced, out string) ([]store.Measured, string) {
 		return nil, "the object has no member metrics"
 	}
 	var named map[string]jsontext.Value
-	if err := json.Unmarshal(raw, &named, foreignJSON); err != nil || named == nil {
+	if err := json.Unmarshal(raw, &named, remote.ForeignJSON); err != nil || named == nil {
 		return nil, "metrics is not an object"
 	}
 	names := make([]string, len(produces))

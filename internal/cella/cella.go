@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -27,6 +26,8 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/otel"
+
+	"latere.ai/x/examen/internal/remote"
 )
 
 // The phases of a sandbox the client reads.
@@ -266,15 +267,6 @@ func (c *Client) Run(ctx context.Context, token, id string, e Exec) (Result, err
 	return r, err
 }
 
-// foreignJSON reads an answer that carries what a command wrote: a repeated
-// member keeps its last value, bytes that are not UTF-8 read as U+FFFD and
-// a member name matches in any letter case.
-var foreignJSON = json.JoinOptions(
-	jsontext.AllowDuplicateNames(true),
-	jsontext.AllowInvalidUTF8(true),
-	json.MatchCaseInsensitiveNames(true),
-)
-
 // requestJSON writes what is sent to Cella: members of a map in order, a nil
 // list as null, and text that is not UTF-8 as U+FFFD.
 var requestJSON = json.JoinOptions(
@@ -306,7 +298,7 @@ func (c *Client) send(ctx context.Context, token, method, path, contentType stri
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %w", ErrUnavailable, method, scrub(err))
+		return fmt.Errorf("%w: %s: %w", ErrUnavailable, method, remote.Scrub(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, answerLimit))
@@ -318,7 +310,7 @@ func (c *Client) send(ctx context.Context, token, method, path, contentType stri
 		if out == nil || len(raw) == 0 {
 			return nil
 		}
-		if err := json.Unmarshal(raw, out, foreignJSON); err != nil {
+		if err := json.Unmarshal(raw, out, remote.ForeignJSON); err != nil {
 			return fmt.Errorf("%w: the answer does not parse", ErrUnavailable)
 		}
 		return nil
@@ -333,19 +325,6 @@ func (c *Client) send(ctx context.Context, token, method, path, contentType stri
 			} `json:"details"`
 		} `json:"error"`
 	}
-	_ = json.Unmarshal(raw, &e, foreignJSON)
+	_ = json.Unmarshal(raw, &e, remote.ForeignJSON)
 	return &RefusedError{Status: resp.StatusCode, Code: e.Error.Code, Detail: e.Error.Details.Detail}
-}
-
-// scrub is err without the request's address.
-func scrub(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		err = ue.Err
-	}
-	var op *net.OpError
-	if errors.As(err, &op) && op.Err != nil {
-		return op.Err
-	}
-	return err
 }

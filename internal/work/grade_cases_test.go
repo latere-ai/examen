@@ -12,9 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"io"
 	"net/http/httptest"
-	"net/url"
 
 	"latere.ai/x/examen/internal/arca"
 	"latere.ai/x/examen/internal/cella"
@@ -436,9 +434,6 @@ func TestJudgeEvidenceReadsTheRun(t *testing.T) {
 				t.Fatalf("%v: refused %t, waited out %t", err, ok, outage(err))
 			}
 		}
-	}
-	if !errors.Is(scrubURL(&url.Error{Op: "Get", URL: "http://x", Err: io.EOF}), io.EOF) || !errors.Is(scrubURL(io.EOF), io.EOF) {
-		t.Fatal("scrubURL")
 	}
 	if (&luxError{status: 403, code: "forbidden"}).Error() == "" || !hasCode([]byte(`{"error":{"code":"spend_exceeded"}}`), spendCodes) || hasCode([]byte("x"), spendCodes) {
 		t.Fatal("the Lux error helpers")

@@ -6,13 +6,11 @@ package work
 import (
 	"bytes"
 	"context"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -25,6 +23,7 @@ import (
 	"latere.ai/x/examen/internal/limits"
 	"latere.ai/x/examen/internal/objects"
 	tokens "latere.ai/x/examen/internal/owner"
+	"latere.ai/x/examen/internal/remote"
 	"latere.ai/x/examen/internal/store"
 )
 
@@ -221,7 +220,7 @@ func (e *Engine) callJudge(ctx context.Context, key, trial string, body []byte) 
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return lux.Response{}, "", fmt.Errorf("%w: %w", errLuxUnavailable, scrubURL(err))
+		return lux.Response{}, "", fmt.Errorf("%w: %w", errLuxUnavailable, remote.Scrub(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, luxAnswerLimit))
@@ -232,7 +231,7 @@ func (e *Engine) callJudge(ctx context.Context, key, trial string, body []byte) 
 	switch {
 	case resp.StatusCode == http.StatusOK:
 		var out lux.Response
-		if err := json.Unmarshal(raw, &out, foreignJSON); err != nil {
+		if err := json.Unmarshal(raw, &out, remote.ForeignJSON); err != nil {
 			return lux.Response{}, requestID, fmt.Errorf("%w: the answer does not parse", errLuxUnavailable)
 		}
 		if requestID == "" {
@@ -250,21 +249,12 @@ func (e *Engine) callJudge(ctx context.Context, key, trial string, body []byte) 
 			} `json:"details"`
 		} `json:"error"`
 	}
-	_ = json.Unmarshal(raw, &env, foreignJSON)
+	_ = json.Unmarshal(raw, &env, remote.ForeignJSON)
 	if requestID == "" {
 		requestID = env.Error.Details.RequestID
 	}
 	return lux.Response{}, requestID, &luxError{status: resp.StatusCode, code: env.Error.Code, request: requestID}
 }
-
-// foreignJSON reads what a model provider answered, tool input included: a
-// repeated member keeps its last value, bytes that are not UTF-8 read as
-// U+FFFD and a member name matches in any letter case.
-var foreignJSON = json.JoinOptions(
-	jsontext.AllowDuplicateNames(true),
-	jsontext.AllowInvalidUTF8(true),
-	json.MatchCaseInsensitiveNames(true),
-)
 
 // hasCode reports whether an error envelope's code is one of codes.
 func hasCode(raw []byte, codes []string) bool {
@@ -273,7 +263,7 @@ func hasCode(raw []byte, codes []string) bool {
 			Code string `json:"code"`
 		} `json:"error"`
 	}
-	return json.Unmarshal(raw, &env, foreignJSON) == nil && slices.Contains(codes, env.Error.Code)
+	return json.Unmarshal(raw, &env, remote.ForeignJSON) == nil && slices.Contains(codes, env.Error.Code)
 }
 
 // judgeEvidence reads the inputs a judge names: the final message, the
@@ -377,13 +367,4 @@ func (e *Engine) checkValues(ctx context.Context, r gradedRun) (string, error) {
 		return "", fmt.Errorf("work: render the check values: %w", err)
 	}
 	return string(raw), nil
-}
-
-// scrubURL is a transport error without the request's address.
-func scrubURL(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		return ue.Err
-	}
-	return err
 }

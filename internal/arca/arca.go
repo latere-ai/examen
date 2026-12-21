@@ -17,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -25,6 +24,8 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/otel"
+
+	"latere.ai/x/examen/internal/remote"
 )
 
 // callTimeout bounds one call to Arca.
@@ -167,7 +168,7 @@ func (c *Client) Create(ctx context.Context, token, owner, path, contentType str
 	req.Header.Set("If-None-Match", "*")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrUnavailable, scrub(err))
+		return fmt.Errorf("%w: %w", ErrUnavailable, remote.Scrub(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -190,7 +191,7 @@ func (c *Client) open(ctx context.Context, token, u string, limit int64) (io.Rea
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		cancel()
-		return nil, fmt.Errorf("%w: %w", ErrUnavailable, scrub(err))
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, remote.Scrub(err))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		defer cancel()
@@ -233,7 +234,7 @@ type stream struct {
 func (s *stream) Read(p []byte) (int, error) {
 	n, err := s.body.Read(p)
 	if err != nil && !errors.Is(err, io.EOF) {
-		err = fmt.Errorf("%w: read the answer: %w", ErrUnavailable, scrub(err))
+		err = fmt.Errorf("%w: read the answer: %w", ErrUnavailable, remote.Scrub(err))
 	}
 	return n, err
 }
@@ -258,17 +259,4 @@ func answerError(resp *http.Response) error {
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	_ = json.Unmarshal(raw, &e)
 	return &RefusedError{Status: resp.StatusCode, Code: e.Error.Code}
-}
-
-// scrub is err without the request's address.
-func scrub(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		err = ue.Err
-	}
-	var op *net.OpError
-	if errors.As(err, &op) && op.Err != nil {
-		return op.Err
-	}
-	return err
 }

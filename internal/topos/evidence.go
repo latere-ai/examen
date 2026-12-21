@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"latere.ai/x/examen/internal/id"
+	"latere.ai/x/examen/internal/remote"
 )
 
 // EventWorkSaved is the event a session records each save of the copy of
@@ -79,7 +80,7 @@ func EvidenceOf(events []Event) (Evidence, error) {
 					} `json:"blocks"`
 				} `json:"message"`
 			}
-			if err := json.Unmarshal(e.Payload, &p, foreignJSON); err != nil {
+			if err := json.Unmarshal(e.Payload, &p, remote.ForeignJSON); err != nil {
 				return ev, fmt.Errorf("topos: decode agent.message %d: %w", e.Seq, err)
 			}
 			var text []string
@@ -91,7 +92,7 @@ func EvidenceOf(events []Event) (Evidence, error) {
 			ev.FinalMessage = strings.Join(text, "\n\n")
 		case EventWorkSaved:
 			var w workSaved
-			if err := json.Unmarshal(e.Payload, &w, foreignJSON); err != nil {
+			if err := json.Unmarshal(e.Payload, &w, remote.ForeignJSON); err != nil {
 				return ev, fmt.Errorf("topos: decode work.saved %d: %w", e.Seq, err)
 			}
 			if w.Whole {

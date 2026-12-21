@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"latere.ai/x/examen/internal/objects"
+	"latere.ai/x/examen/internal/remote"
 	"latere.ai/x/examen/internal/usage"
 )
 
@@ -119,7 +120,7 @@ func Read(s Session, events []Event) (Report, error) {
 				StopReason string `json:"stop_reason"`
 				Detail     string `json:"detail"`
 			}
-			if err := json.Unmarshal(e.Payload, &p, foreignJSON); err != nil {
+			if err := json.Unmarshal(e.Payload, &p, remote.ForeignJSON); err != nil {
 				return r, fmt.Errorf("topos: decode session.status %d: %w", e.Seq, err)
 			}
 			if e.Thread != "" {
@@ -135,7 +136,7 @@ func Read(s Session, events []Event) (Report, error) {
 			var p struct {
 				Code string `json:"code"`
 			}
-			if err := json.Unmarshal(e.Payload, &p, foreignJSON); err != nil {
+			if err := json.Unmarshal(e.Payload, &p, remote.ForeignJSON); err != nil {
 				return r, fmt.Errorf("topos: decode session.error %d: %w", e.Seq, err)
 			}
 			lastError = p.Code
@@ -150,7 +151,7 @@ func Read(s Session, events []Event) (Report, error) {
 					ID   string `json:"id"`
 				} `json:"machine"`
 			}
-			if err := json.Unmarshal(e.Payload, &p, foreignJSON); err != nil {
+			if err := json.Unmarshal(e.Payload, &p, remote.ForeignJSON); err != nil {
 				return r, fmt.Errorf("topos: decode session.machine %d: %w", e.Seq, err)
 			}
 			if m := (objects.Machine{Kind: p.Machine.Kind, ID: p.Machine.ID}); m.ID != "" && !slices.Contains(r.Machines, m) {
@@ -163,7 +164,7 @@ func Read(s Session, events []Event) (Report, error) {
 			var p struct {
 				StopReason string `json:"stop_reason"`
 			}
-			if err := json.Unmarshal(e.Payload, &p, foreignJSON); err != nil {
+			if err := json.Unmarshal(e.Payload, &p, remote.ForeignJSON); err != nil {
 				return r, fmt.Errorf("topos: decode agent.message %d: %w", e.Seq, err)
 			}
 			if e.Thread == "" {
@@ -174,7 +175,7 @@ func Read(s Session, events []Event) (Report, error) {
 			r.ToolCalls++
 		case EventModelRequest:
 			var p requestRecord
-			if err := json.Unmarshal(e.Payload, &p, foreignJSON); err != nil {
+			if err := json.Unmarshal(e.Payload, &p, remote.ForeignJSON); err != nil {
 				return r, fmt.Errorf("topos: decode model.request %d: %w", e.Seq, err)
 			}
 			r.Calls = append(r.Calls, p.call(reasoning))

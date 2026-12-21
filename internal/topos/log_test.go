@@ -8,6 +8,8 @@ import (
 	"encoding/json/v2"
 	"testing"
 	"time"
+
+	"latere.ai/x/examen/internal/remote"
 )
 
 // A log line is the bytes a log digest names: the payload as the agent
@@ -34,7 +36,7 @@ func TestPayloadFromAnAgent(t *testing.T) {
 	var p struct {
 		Code string `json:"code"`
 	}
-	if err := json.Unmarshal(events[0].Payload, &p, foreignJSON); err != nil || p.Code != "quota_exceeded" {
+	if err := json.Unmarshal(events[0].Payload, &p, remote.ForeignJSON); err != nil || p.Code != "quota_exceeded" {
 		t.Fatalf("%+v %v", p, err)
 	}
 }

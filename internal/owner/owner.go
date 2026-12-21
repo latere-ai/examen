@@ -21,9 +21,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +30,7 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/examen/internal/limits"
+	"latere.ai/x/examen/internal/remote"
 )
 
 // The purposes a token is asked for (spec 004).
@@ -223,10 +222,10 @@ func (m *Minter) call(ctx context.Context, in, out any) error {
 		if err == nil {
 			break
 		}
-		if attempt == 0 && connectionFailure(err) && ctx.Err() == nil {
+		if attempt == 0 && remote.Unreached(err) && ctx.Err() == nil {
 			continue
 		}
-		return fmt.Errorf("%w: %w", ErrUnavailable, scrub(err))
+		return fmt.Errorf("%w: %w", ErrUnavailable, remote.Scrub(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, answerLimit))
@@ -250,24 +249,4 @@ func (m *Minter) call(ctx context.Context, in, out any) error {
 		return &RefusedError{Reason: ReasonRefused}
 	}
 	return fmt.Errorf("%w: the minter answered %d", ErrUnavailable, resp.StatusCode)
-}
-
-// connectionFailure reports whether err is a failure to reach the minter,
-// the one failure retried.
-func connectionFailure(err error) bool {
-	var op *net.OpError
-	return errors.As(err, &op) && op.Op == "dial"
-}
-
-// scrub is err without the minter's address.
-func scrub(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		err = ue.Err
-	}
-	var op *net.OpError
-	if errors.As(err, &op) && op.Err != nil {
-		return op.Err
-	}
-	return err
 }

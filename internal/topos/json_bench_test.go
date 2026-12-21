@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/examen/internal/remote"
 )
 
 var jbStart = time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
@@ -134,7 +136,7 @@ func BenchmarkJSONEventPageUnmarshal(b *testing.B) {
 					Items      []Event `json:"items"`
 					NextCursor string  `json:"next_cursor"`
 				}
-				if err := json.Unmarshal(raw, &page, foreignJSON); err != nil {
+				if err := json.Unmarshal(raw, &page, remote.ForeignJSON); err != nil {
 					b.Fatal(err)
 				}
 				if len(page.Items) != len(events) {
@@ -157,7 +159,7 @@ func BenchmarkJSONSessionUnmarshal(b *testing.B) {
 	b.SetBytes(int64(len(raw)))
 	for b.Loop() {
 		var got Session
-		if err := json.Unmarshal(raw, &got, foreignJSON); err != nil {
+		if err := json.Unmarshal(raw, &got, remote.ForeignJSON); err != nil {
 			b.Fatal(err)
 		}
 		if got.ID != s.ID {

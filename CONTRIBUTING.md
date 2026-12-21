@@ -119,6 +119,7 @@ value. Only `internal/config` reads the environment.
 | `internal/analysis/` | the statistics of spec 008, on Examen's own deterministic math in `mathx/` |
 | `internal/compare/` | the seam between what the store keeps and the analysis: a comparison's inputs and its stored record |
 | `internal/topos/`, `internal/cella/`, `internal/arca/` | the clients of Topos, Cella and Arca, with a Topos stub in `topos/topostest/` |
+| `internal/remote/` | what those clients share: an error without the service's address, and reading JSON Examen did not write |
 | `internal/owner/` | owner tokens from the minter |
 | `internal/keys/` | the key source: the key endpoint's client |
 | `internal/usage/` | a trial's cost and the models that served it, from Lux's records |
