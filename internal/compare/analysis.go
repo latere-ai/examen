@@ -86,7 +86,7 @@ func finished(s analysis.Side) bool {
 func Input(ctx context.Context, c objects.Comparison, src Source) (analysis.Input, error) {
 	e, err := src.Experiments.Get(ctx, c.Experiment)
 	if err != nil {
-		return analysis.Input{}, fmt.Errorf("compare: reading the experiment of %s: %w", c.ID, err)
+		return analysis.Input{}, fmt.Errorf("compare: reading the experiment of %s: %w", c.ID, unread(err))
 	}
 	su, err := readSuite(ctx, src.Versions, e)
 	if err != nil {
@@ -129,11 +129,11 @@ func Input(ctx context.Context, c objects.Comparison, src Source) (analysis.Inpu
 	case c.Baseline != "":
 		b, err := src.Baselines.ByID(ctx, c.Baseline)
 		if err != nil {
-			return analysis.Input{}, fmt.Errorf("compare: reading the baseline of %s: %w", c.ID, err)
+			return analysis.Input{}, fmt.Errorf("compare: reading the baseline of %s: %w", c.ID, unread(err))
 		}
 		be, err := src.Experiments.Get(ctx, b.Experiment)
 		if err != nil {
-			return analysis.Input{}, fmt.Errorf("compare: reading the baseline's experiment of %s: %w", c.ID, err)
+			return analysis.Input{}, fmt.Errorf("compare: reading the baseline's experiment of %s: %w", c.ID, unread(err))
 		}
 		bsu, err := readSuite(ctx, src.Versions, be)
 		if err != nil {

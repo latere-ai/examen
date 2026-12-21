@@ -17,6 +17,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 
 	"latere.ai/x/examen/internal/objects"
 	"latere.ai/x/examen/internal/store"
@@ -26,6 +27,19 @@ import (
 // comparison stays computing with no results, and a grid cell carries no
 // summary.
 var ErrNotComputed = errors.New("compare: the analysis has computed no figure yet")
+
+// ErrUnread is a read of the store that failed: the comparison's inputs
+// say nothing yet, and a later computation reads them again.
+var ErrUnread = errors.New("compare: the store did not answer")
+
+// unread marks the error of a read as ErrUnread. A record that is not
+// there is an answer.
+func unread(err error) error {
+	if errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrUnread, err)
+}
 
 // Source is where the analysis reads a comparison's sides and a cell's
 // trials and current values.

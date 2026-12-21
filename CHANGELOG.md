@@ -11,6 +11,8 @@ here is refused before it is pushed.
 - A comparison that was being computed when the last trials of an experiment
   ended is computed again from all of them. Before, its final result could
   keep figures that left those trials out.
+- A short database interruption no longer leaves a comparison `failed`. It is
+  computed again once its inputs can be read.
 
 ## v0.10.1 - 2026-12-11
 

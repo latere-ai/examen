@@ -24,7 +24,7 @@ func designOf(ctx context.Context, vs store.Versions, e objects.Experiment, su s
 	for i, cid := range e.CandidateIDs {
 		v, err := vs.ByID(ctx, objects.KindCandidate, cid)
 		if err != nil {
-			return nil, fmt.Errorf("compare: reading a candidate of %s: %w", e.ID, err)
+			return nil, fmt.Errorf("compare: reading a candidate of %s: %w", e.ID, unread(err))
 		}
 		if err := json.Unmarshal(v.Body, &bodies[i]); err != nil {
 			return nil, fmt.Errorf("compare: reading a candidate of %s: %w", e.ID, err)
@@ -37,7 +37,7 @@ func designOf(ctx context.Context, vs store.Versions, e objects.Experiment, su s
 func storedCells(ctx context.Context, x store.Experiments, experiment string) (map[[2]string]objects.Cell, error) {
 	all, err := x.AllCells(ctx, experiment)
 	if err != nil {
-		return nil, err
+		return nil, unread(err)
 	}
 	out := make(map[[2]string]objects.Cell, len(all))
 	for _, c := range all {

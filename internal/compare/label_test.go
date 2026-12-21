@@ -163,7 +163,7 @@ func TestServedLabelTestsAndCandidateValues(t *testing.T) {
 		t.Fatalf("the candidate-level result %s against %s, p %v verdict %q", cand.Candidate, cand.Reference, cand.P, cand.Verdict)
 	}
 	w.x.fail = "Measurements"
-	if _, err := Input(t.Context(), c, w.src); !errors.Is(err, errBroken) {
+	if _, err := Input(t.Context(), c, w.src); !errors.Is(err, errBroken) || !errors.Is(err, ErrUnread) {
 		t.Fatalf("a failing read of candidate-level values: %v", err)
 	}
 }
@@ -232,7 +232,7 @@ func TestServedCalibration(t *testing.T) {
 		t.Fatal("the calibration read is not in the inputs document")
 	}
 	w.x.fail = "CalibrationPairs"
-	if _, err := Input(t.Context(), c, w.src); !errors.Is(err, errBroken) {
+	if _, err := Input(t.Context(), c, w.src); !errors.Is(err, errBroken) || !errors.Is(err, ErrUnread) {
 		t.Fatalf("a failing calibration read: %v", err)
 	}
 }

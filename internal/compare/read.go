@@ -40,7 +40,7 @@ type suiteOf struct {
 func readSuite(ctx context.Context, vs store.Versions, e objects.Experiment) (suiteOf, error) {
 	v, err := vs.ByID(ctx, objects.KindSuite, e.SuiteID)
 	if err != nil {
-		return suiteOf{}, fmt.Errorf("compare: reading the suite of %s: %w", e.ID, err)
+		return suiteOf{}, fmt.Errorf("compare: reading the suite of %s: %w", e.ID, unread(err))
 	}
 	var su objects.Suite
 	if err := json.Unmarshal(v.Body, &su); err != nil {
@@ -50,7 +50,7 @@ func readSuite(ctx context.Context, vs store.Versions, e objects.Experiment) (su
 	read := func(kind, digest string, into any) error {
 		ver, err := vs.ByDigest(ctx, kind, v.Owner, digest)
 		if err != nil {
-			return fmt.Errorf("compare: reading the %s %s of the suite %s: %w", kind, digest, v.Digest, err)
+			return fmt.Errorf("compare: reading the %s %s of the suite %s: %w", kind, digest, v.Digest, unread(err))
 		}
 		if err := json.Unmarshal(ver.Body, into); err != nil {
 			return fmt.Errorf("compare: reading the %s %s of the suite %s: %w", kind, digest, v.Digest, err)
@@ -224,7 +224,7 @@ func trialsOf(ctx context.Context, x store.Experiments, experiment string, cells
 	for {
 		page, err := x.Trials(ctx, experiment, store.TrialFilter{Cells: cells}, p)
 		if err != nil {
-			return nil, err
+			return nil, unread(err)
 		}
 		if len(page) <= p.Limit {
 			all = append(all, page...)
@@ -239,7 +239,7 @@ func trialsOf(ctx context.Context, x store.Experiments, experiment string, cells
 	}
 	ms, err := x.MeasurementsOf(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, unread(err)
 	}
 	byTrial := map[string][]objects.Measurement{}
 	for _, m := range ms {
@@ -262,7 +262,7 @@ func candidateValues(ctx context.Context, x store.Experiments, experiment, candi
 	for {
 		page, err := x.Measurements(ctx, f, p)
 		if err != nil {
-			return nil, fmt.Errorf("compare: reading the candidate-level values of %s: %w", candidate, err)
+			return nil, fmt.Errorf("compare: reading the candidate-level values of %s: %w", candidate, unread(err))
 		}
 		more := len(page) > p.Limit
 		if more {
@@ -320,7 +320,7 @@ type side struct {
 func sideOf(ctx context.Context, src Source, e objects.Experiment, su suiteOf, candidate, task string) (side, error) {
 	all, err := src.Experiments.AllCells(ctx, e.ID)
 	if err != nil {
-		return side{}, err
+		return side{}, unread(err)
 	}
 	s := side{experiment: e, suite: su, candidate: candidate}
 	for _, c := range all {
@@ -344,7 +344,7 @@ func taxonomies(ctx context.Context, t store.Taxonomies, su suiteOf) (map[string
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, unread(err)
 		}
 		out[m.Digest] = analysis.Taxonomy{ID: rec.ID, Digest: rec.Digest, Canonical: rec.Canonical, Map: rec.Map}
 	}
@@ -380,7 +380,7 @@ func calibrations(ctx context.Context, x store.Experiments, owner string, grader
 		for _, g := range judges {
 			stored, err := x.CalibrationPairs(ctx, owner, g, m.Digest)
 			if err != nil {
-				return nil, fmt.Errorf("compare: reading the calibration of %s on %s: %w", g, m.Name, err)
+				return nil, fmt.Errorf("compare: reading the calibration of %s on %s: %w", g, m.Name, unread(err))
 			}
 			pairs := make([]calibrate.Pair, len(stored))
 			for i, p := range stored {

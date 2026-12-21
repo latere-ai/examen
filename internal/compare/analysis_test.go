@@ -311,14 +311,14 @@ func TestInputSides(t *testing.T) {
 	}
 	for _, method := range []string{"AllCells", "Trials", "MeasurementsOf"} {
 		w.x.fail = method
-		if _, err := Input(ctx, objects.Comparison{ID: "c", Experiment: "exp_new", Candidate: candNew, ReferenceCandidate: candOld}, w.src); !errors.Is(err, errBroken) {
+		if _, err := Input(ctx, objects.Comparison{ID: "c", Experiment: "exp_new", Candidate: candNew, ReferenceCandidate: candOld}, w.src); !errors.Is(err, errBroken) || !errors.Is(err, ErrUnread) {
 			t.Errorf("%s failing: %v", method, err)
 		}
 	}
 	w.x.fail = ""
 	// A suite whose pins no longer resolve is an error of the store.
 	delete(w.v.byDigest, objects.KindTask+" "+taskB)
-	if _, err := Input(ctx, objects.Comparison{ID: "c", Experiment: "exp_new", Candidate: candNew, ReferenceCandidate: candOld}, w.src); !errors.Is(err, store.ErrNotFound) {
+	if _, err := Input(ctx, objects.Comparison{ID: "c", Experiment: "exp_new", Candidate: candNew, ReferenceCandidate: candOld}, w.src); !errors.Is(err, store.ErrNotFound) || errors.Is(err, ErrUnread) {
 		t.Errorf("a missing task: %v", err)
 	}
 }

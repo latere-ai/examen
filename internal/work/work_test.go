@@ -9,6 +9,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -65,6 +66,8 @@ func (f figures) Compare(context.Context, objects.Comparison, compare.Source) (o
 	switch f.mode {
 	case "fail":
 		return objects.Computed{}, nil, errors.New("the analysis broke")
+	case "unread":
+		return objects.Computed{}, nil, fmt.Errorf("reading a suite: %w", compare.ErrUnread)
 	case "none":
 		return objects.Computed{}, nil, compare.ErrNotComputed
 	}
@@ -409,6 +412,27 @@ func TestComputeWhileTheExperimentEnds(t *testing.T) {
 	}
 	if c := mustComparison(t, st, eid); !c.Settled() || a.calls != 2 {
 		t.Fatalf("after %d computations: %+v", a.calls, c)
+	}
+}
+
+// A comparison whose inputs could not be read stays marked, and the next
+// round computes it.
+func TestComputeReadsAgain(t *testing.T) {
+	st := pgtest.Open(t, false, postgres.Options{})
+	eid, _ := seed(t, st)
+	e := &Engine{Store: st, Authz: &gate{}, Analyzer: figures{mode: "unread"}}
+	if err := e.Compute(t.Context()); !errors.Is(err, compare.ErrUnread) {
+		t.Fatalf("a read that failed: %v", err)
+	}
+	if c := mustComparison(t, st, eid); c.State != objects.ComparisonComputing {
+		t.Fatalf("a read that failed left the comparison %s", c.State)
+	}
+	e.Analyzer = figures{}
+	if err := e.Compute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if c := mustComparison(t, st, eid); c.State != objects.ComparisonComplete {
+		t.Fatalf("the next round left the comparison %s", c.State)
 	}
 }
 

@@ -115,8 +115,8 @@ func (e *Engine) Allowed(ctx context.Context, exp objects.Experiment, cells []ob
 
 // Compute computes the comparisons whose inputs changed. A comparison the
 // analysis has not computed stays computing; one it failed on is failed;
-// and one whose inputs changed while it computed stays marked for the next
-// tick.
+// and one whose inputs could not be read, or changed while it computed,
+// stays marked for the next tick.
 func (e *Engine) Compute(ctx context.Context) error {
 	x := e.Store.Experiments()
 	dirty, err := x.Dirty(ctx, batch)
@@ -131,6 +131,9 @@ func (e *Engine) Compute(ctx context.Context) error {
 		switch {
 		case errors.Is(err, compare.ErrNotComputed):
 			errs = append(errs, x.Clean(ctx, c.ID, c.UpdatedAt))
+			continue
+		case errors.Is(err, compare.ErrUnread):
+			errs = append(errs, err)
 			continue
 		case err != nil:
 			e.log().ErrorContext(ctx, "a comparison failed", "comparison", c.ID, "error", apierr.LogText(err))
