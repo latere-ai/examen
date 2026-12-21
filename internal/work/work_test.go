@@ -164,7 +164,8 @@ func TestComputeDeclares(t *testing.T) {
 	if _, found, err := st.Experiments().DeclaredAnalysis(t.Context(), eid); err != nil || found {
 		t.Fatalf("a failed declared analysis stored one: %v %v", found, err)
 	}
-	if err := st.Experiments().Computed(t.Context(), mustComparison(t, st, eid).ID, objects.ComparisonComplete, objects.Computed{Confounds: []string{}, Results: []objects.ResultRow{}}, nil); err != nil {
+	first := mustComparison(t, st, eid)
+	if err := st.Experiments().Computed(t.Context(), first.ID, first.UpdatedAt, objects.ComparisonComplete, objects.Computed{Confounds: []string{}, Results: []objects.ResultRow{}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	// Mark it again, as a finished trial does, and compute.
@@ -366,6 +367,48 @@ func TestCompute(t *testing.T) {
 	}
 	if events[len(events)-1].Type != objects.EventComparison {
 		t.Fatalf("a computation journals a comparison event: %+v", events[len(events)-1])
+	}
+}
+
+// ending answers figures, and ends the experiment's cells while the first
+// comparison computes.
+type ending struct {
+	figures
+	st    store.Store
+	cells []string
+	calls int
+}
+
+func (f *ending) Compare(ctx context.Context, c objects.Comparison, src compare.Source) (objects.Computed, []string, error) {
+	f.calls++
+	if f.calls == 1 {
+		for _, cell := range f.cells {
+			if err := f.st.Experiments().Park(ctx, cell, objects.CellCanceled, "x"); err != nil {
+				return objects.Computed{}, nil, err
+			}
+		}
+	}
+	return f.figures.Compare(ctx, c, src)
+}
+
+// A comparison whose experiment ends while it computes is computed again
+// from what the end left: its settled figures are of every trial.
+func TestComputeWhileTheExperimentEnds(t *testing.T) {
+	st := pgtest.Open(t, false, postgres.Options{})
+	eid, cells := seed(t, st)
+	a := &ending{st: st, cells: cells}
+	e := &Engine{Store: st, Authz: &gate{}, Analyzer: a}
+	if err := e.Compute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if c := mustComparison(t, st, eid); !c.Final || c.Settled() || c.State != objects.ComparisonComputing {
+		t.Fatalf("figures of before the end were kept: %+v", c)
+	}
+	if err := e.Compute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if c := mustComparison(t, st, eid); !c.Settled() || a.calls != 2 {
+		t.Fatalf("after %d computations: %+v", a.calls, c)
 	}
 }
 

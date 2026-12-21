@@ -114,7 +114,9 @@ func (e *Engine) Allowed(ctx context.Context, exp objects.Experiment, cells []ob
 }
 
 // Compute computes the comparisons whose inputs changed. A comparison the
-// analysis has not computed stays computing; one it failed on is failed.
+// analysis has not computed stays computing; one it failed on is failed;
+// and one whose inputs changed while it computed stays marked for the next
+// tick.
 func (e *Engine) Compute(ctx context.Context) error {
 	x := e.Store.Experiments()
 	dirty, err := x.Dirty(ctx, batch)
@@ -132,9 +134,9 @@ func (e *Engine) Compute(ctx context.Context) error {
 			continue
 		case err != nil:
 			e.log().ErrorContext(ctx, "a comparison failed", "comparison", c.ID, "error", apierr.LogText(err))
-			errs = append(errs, x.Computed(ctx, c.ID, objects.ComparisonFailed, objects.Computed{}, nil))
+			errs = append(errs, x.Computed(ctx, c.ID, c.UpdatedAt, objects.ComparisonFailed, objects.Computed{}, nil))
 		default:
-			errs = append(errs, x.Computed(ctx, c.ID, objects.ComparisonComplete, computed, inputs))
+			errs = append(errs, x.Computed(ctx, c.ID, c.UpdatedAt, objects.ComparisonComplete, computed, inputs))
 		}
 		if c.DeclaredIndex != nil && !slices.Contains(declared, c.Experiment) {
 			declared = append(declared, c.Experiment)

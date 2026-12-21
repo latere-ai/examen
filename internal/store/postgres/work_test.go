@@ -300,7 +300,7 @@ func TestWritesFailWhole(t *testing.T) {
 			t.Fatal(err)
 		}
 		return func() error {
-			return x.Computed(ctx, cs[0].ID, objects.ComparisonComplete, objects.Computed{Confounds: []string{}}, []string{"msr_1", "msr_2"})
+			return x.Computed(ctx, cs[0].ID, cs[0].UpdatedAt, objects.ComparisonComplete, objects.Computed{Confounds: []string{}}, []string{"msr_1", "msr_2"})
 		}
 	})
 	w.eachFault("comparison", func() func() error {
@@ -384,7 +384,7 @@ func TestStateRefusals(t *testing.T) {
 	if err := x.Park(ctx, id.New(id.Cell), objects.CellCanceled, "x"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a missing cell %v", err)
 	}
-	if err := x.Computed(ctx, id.New(id.Comparison), objects.ComparisonComplete, objects.Computed{}, nil); !errors.Is(err, store.ErrNotFound) {
+	if err := x.Computed(ctx, id.New(id.Comparison), time.Now(), objects.ComparisonComplete, objects.Computed{}, nil); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a missing comparison %v", err)
 	}
 	// A rollout that is not queued, and a cell that is parked, submit
@@ -518,7 +518,7 @@ func TestReadsOnAClosedStore(t *testing.T) {
 		func() error { _, err := x.Comparison(ctx, "c"); return err },
 		func() error { return x.CreateComparison(ctx, objects.Comparison{}) },
 		func() error { _, err := x.Dirty(ctx, 1); return err },
-		func() error { return x.Computed(ctx, "c", "complete", objects.Computed{}, nil) },
+		func() error { return x.Computed(ctx, "c", time.Now(), "complete", objects.Computed{}, nil) },
 		func() error { return x.Clean(ctx, "c", time.Now()) },
 		func() error { return x.Create(ctx, store.NewExperiment{}) },
 		func() error {
@@ -640,7 +640,7 @@ func TestComputedKeepsTheRecord(t *testing.T) {
 	c := cs[0]
 	rec := objects.Computed{Confounds: []string{}, InputsDigest: "sha256:in", Seed: "ab", AnalysisVersion: "examen.analysis/v1",
 		VariableFields: []string{"model"}, Declared: []string{"candidate", "reference"}}
-	if err := x.Computed(ctx, c.ID, objects.ComparisonComplete, rec, []string{"msr_1"}); err != nil {
+	if err := x.Computed(ctx, c.ID, c.UpdatedAt, objects.ComparisonComplete, rec, []string{"msr_1"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := x.Comparison(ctx, c.ID)
@@ -652,10 +652,49 @@ func TestComputedKeepsTheRecord(t *testing.T) {
 		t.Fatalf("the record %+v", got)
 	}
 	// A failed computation keeps no time and leaves the members as made.
-	if err := x.Computed(ctx, c.ID, objects.ComparisonFailed, objects.Computed{}, nil); err != nil {
+	if err := x.Computed(ctx, c.ID, got.UpdatedAt, objects.ComparisonFailed, objects.Computed{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, err = x.Comparison(ctx, c.ID); err != nil || got.ComputedAt != nil || !slices.Equal(got.Variable, []string{"model"}) {
 		t.Fatalf("after a failure %+v %v", got, err)
+	}
+}
+
+// A computation is stored on the update it read and on no other: a mark
+// set since stays, also one whose transaction began before that update.
+func TestAComputationOfOlderInputsIsNotStored(t *testing.T) {
+	w := newWorld(t)
+	p := w.plan()
+	ctx := t.Context()
+	x := w.st.Experiments()
+	for name, at := range map[string]string{"a later mark": "now()", "a mark with an earlier time": "updated_at - interval '1 second'"} {
+		eid, _ := w.running(ctx, p, 2)
+		cs, err := x.Comparisons(ctx, store.ComparisonFilter{Experiment: eid}, store.Page{Limit: 1})
+		if err != nil || len(cs) != 1 {
+			t.Fatalf("comparisons %v %v", cs, err)
+		}
+		c := cs[0]
+		w.execIn(ctx, `UPDATE comparisons SET final = true, dirty = true, updated_at = `+at+` WHERE id = $1`, c.ID)
+		if err := x.Computed(ctx, c.ID, c.UpdatedAt, objects.ComparisonComplete, objects.Computed{Confounds: []string{}, Seed: "old"}, []string{"msr_1"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.Clean(ctx, c.ID, c.UpdatedAt); err != nil {
+			t.Fatal(err)
+		}
+		marked := func() bool {
+			var dirty bool
+			w.scanIn(ctx, &dirty, `SELECT dirty FROM comparisons WHERE id = $1`, c.ID)
+			return dirty
+		}
+		got, err := x.Comparison(ctx, c.ID)
+		if err != nil || got.State != objects.ComparisonComputing || got.Seed != "" || !marked() {
+			t.Fatalf("%s: %+v %v, marked %t", name, got, err, marked())
+		}
+		if err := x.Computed(ctx, c.ID, got.UpdatedAt, objects.ComparisonComplete, objects.Computed{Confounds: []string{}, Seed: "new"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got, err = x.Comparison(ctx, c.ID); err != nil || got.Seed != "new" || marked() {
+			t.Fatalf("%s: read again %+v %v, marked %t", name, got, err, marked())
+		}
 	}
 }

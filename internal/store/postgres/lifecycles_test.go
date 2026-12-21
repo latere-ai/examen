@@ -418,7 +418,11 @@ func TestComparisonWriters(t *testing.T) {
 				return noWriter("compute a comparison again")
 			}
 			return l.move(ctx, "comparisons", cid, to, "store the results", func(st *postgres.Store) error {
-				return st.Experiments().Computed(ctx, cid, to, objects.Computed{Confounds: []string{}}, nil)
+				c, err := st.Experiments().Comparison(ctx, cid)
+				if err != nil {
+					return err
+				}
+				return st.Experiments().Computed(ctx, cid, c.UpdatedAt, to, objects.Computed{Confounds: []string{}}, nil)
 			})
 		},
 		State: func(t *testing.T, cid string) objects.ComparisonState {
@@ -578,10 +582,14 @@ func TestWritersRefuseStepsTheTablesLack(t *testing.T) {
 	if err != nil || len(cs) != 1 {
 		t.Fatalf("the comparisons of the experiment: %v %v", cs, err)
 	}
-	if err := x.Computed(ctx, cs[0].ID, objects.ComparisonComplete, objects.Computed{Confounds: []string{}}, nil); err != nil {
+	if err := x.Computed(ctx, cs[0].ID, cs[0].UpdatedAt, objects.ComparisonComplete, objects.Computed{Confounds: []string{}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	refused("compute a complete comparison again", x.Computed(ctx, cs[0].ID, objects.ComparisonComputing, objects.Computed{Confounds: []string{}}, nil))
+	complete, err := x.Comparison(ctx, cs[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused("compute a complete comparison again", x.Computed(ctx, cs[0].ID, complete.UpdatedAt, objects.ComparisonComputing, objects.Computed{Confounds: []string{}}, nil))
 	refused("store a comparison that starts complete", x.CreateComparison(ctx, objects.Comparison{ID: id.New(id.Comparison), Owner: owner, Experiment: eid,
 		Candidate: p.b.Digest, ReferenceCandidate: p.a.Digest, State: objects.ComparisonComplete}))
 

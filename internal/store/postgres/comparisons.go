@@ -185,7 +185,7 @@ func (x experiments) Dirty(ctx context.Context, limit int) ([]objects.Comparison
 	return collectComparisons(rows)
 }
 
-func (x experiments) Computed(ctx context.Context, cid string, state objects.ComparisonState, computed objects.Computed, inputs []string) error {
+func (x experiments) Computed(ctx context.Context, cid string, seen time.Time, state objects.ComparisonState, computed objects.Computed, inputs []string) error {
 	c, err := x.Comparison(ctx, cid)
 	if err != nil {
 		return err
@@ -197,8 +197,14 @@ func (x experiments) Computed(ctx context.Context, cid string, state objects.Com
 		// that ends in the state the comparison holds stores its result
 		// and moves no state.
 		var from objects.ComparisonState
-		if err := ch.tx.QueryRow(ctx, `SELECT state FROM comparisons WHERE id = $1 FOR UPDATE`, cid).Scan(&from); err != nil {
+		var updated time.Time
+		if err := ch.tx.QueryRow(ctx, `SELECT state, updated_at FROM comparisons WHERE id = $1 FOR UPDATE`, cid).Scan(&from, &updated); err != nil {
 			return one(err, "a comparison")
+		}
+		// A transaction's time is its start's, before it waits for the
+		// experiment's row, so a later mark can carry an earlier time.
+		if !updated.Equal(seen) {
+			return nil
 		}
 		if from != state {
 			if err := objects.ComparisonTable.Check(from, state); err != nil {
@@ -254,7 +260,7 @@ func (x experiments) Computed(ctx context.Context, cid string, state objects.Com
 }
 
 func (x experiments) Clean(ctx context.Context, cid string, seen time.Time) error {
-	if _, err := x.s.pool.Exec(ctx, `UPDATE comparisons SET dirty = false WHERE id = $1 AND updated_at <= $2`, cid, seen); err != nil {
+	if _, err := x.s.pool.Exec(ctx, `UPDATE comparisons SET dirty = false WHERE id = $1 AND updated_at = $2`, cid, seen); err != nil {
 		return fmt.Errorf("postgres: clearing a comparison's mark: %w", err)
 	}
 	return nil

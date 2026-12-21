@@ -478,7 +478,10 @@ type Experiments interface {
 	Dirty(ctx context.Context, limit int) ([]objects.Comparison, error)
 	// Computed stores what the analysis answered of a comparison and the
 	// measurements it read, in state complete or failed, and journals it.
-	Computed(ctx context.Context, id string, state objects.ComparisonState, c objects.Computed, inputs []string) error
+	// seen is the update the analysis read the comparison at: when the
+	// comparison was marked or computed since, nothing is stored and its
+	// mark stays, so figures never replace ones of later inputs.
+	Computed(ctx context.Context, id string, seen time.Time, state objects.ComparisonState, c objects.Computed, inputs []string) error
 	// Clean clears a comparison's dirty mark, as of the update it read.
 	Clean(ctx context.Context, id string, seen time.Time) error
 	// Declare recomputes an experiment's declared analysis: correct is

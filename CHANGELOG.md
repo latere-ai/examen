@@ -6,6 +6,12 @@ here is refused before it is pushed.
 
 ## Unreleased
 
+### Fixed
+
+- A comparison that was being computed when the last trials of an experiment
+  ended is computed again from all of them. Before, its final result could
+  keep figures that left those trials out.
+
 ## v0.10.1 - 2026-12-11
 
 ### Changed
