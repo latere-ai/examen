@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -260,13 +261,15 @@ type gateway struct {
 	// cost out of an answer.
 	raw      string
 	unpriced bool
-	mu       sync.Mutex
-	calls    []map[string]any
-	keys     []string
-	labels   []string
-	answers  []string
-	status   int
-	code     string
+	// down is the number of the calls answered as an outage, from 1.
+	down    []int
+	mu      sync.Mutex
+	calls   []map[string]any
+	keys    []string
+	labels  []string
+	answers []string
+	status  int
+	code    string
 }
 
 func (g *gateway) serve(w http.ResponseWriter, r *http.Request) {
@@ -280,6 +283,10 @@ func (g *gateway) serve(w http.ResponseWriter, r *http.Request) {
 	g.labels = append(g.labels, r.Header.Get("Lux-Labels"))
 	if r.URL.Path != "/lux/v1/generate" {
 		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if slices.Contains(g.down, len(g.calls)) {
+		w.WriteHeader(http.StatusBadGateway)
 		return
 	}
 	if g.status != 0 {
@@ -753,7 +760,7 @@ func TestGradingWaitsOutAnOutage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, g := range list {
-		if err := st.Gradings().Wait(ctx, g.ID, -time.Hour, g.Attempts); err != nil {
+		if err := st.Gradings().Wait(ctx, g.ID, -time.Hour, g.Attempts, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

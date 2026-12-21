@@ -553,8 +553,9 @@ type Gradings interface {
 	// left out.
 	Hold(ctx context.Context, ids []string, hold time.Duration) ([]string, error)
 	// Wait leaves a held grading pending and lets it go, due again after
-	// the duration, its attempts counted at attempts.
-	Wait(ctx context.Context, id string, after time.Duration, attempts int) error
+	// the duration, its attempts counted at attempts. A record that is not
+	// nil is kept for the run that takes it again.
+	Wait(ctx context.Context, id string, after time.Duration, attempts int, record any) error
 	// End ends a pending grading: its state and record, and the values
 	// its run gave, appended as the grader's next generation on the trial;
 	// it marks the experiment's comparisons, and advances the trial's cell.

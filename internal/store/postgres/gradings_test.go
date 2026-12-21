@@ -80,12 +80,23 @@ func TestGradingsRunInOrderAndEndOnce(t *testing.T) {
 	if again, err := g.Hold(ctx, []string{due[0].ID}, time.Hour); err != nil || len(again) != 0 {
 		t.Fatalf("a held grading was held twice: %v %v", again, err)
 	}
-	if err := g.Wait(ctx, due[0].ID, -time.Minute, 3); err != nil {
+	if err := g.Wait(ctx, due[0].ID, -time.Minute, 3, nil); err != nil {
 		t.Fatal(err)
 	}
 	due, _ = g.Due(ctx, 10)
 	if len(due) != 1 || due[0].Attempts != 3 {
 		t.Fatalf("a grading put off: %+v", due)
+	}
+	// What a run that waits recorded is there for the next one, and a wait
+	// that records nothing keeps it.
+	if err := g.Wait(ctx, due[0].ID, -time.Minute, 3, map[string]string{"grader": "so far"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Wait(ctx, due[0].ID, -time.Minute, 3, nil); err != nil {
+		t.Fatal(err)
+	}
+	if due, err = g.Due(ctx, 10); err != nil || len(due) != 1 || !strings.Contains(string(due[0].Record), "so far") {
+		t.Fatalf("the record of a grading put off: %+v %v", due, err)
 	}
 	run := objects.CheckRun{Grader: checkDigest, State: objects.GradingOK}
 	if err := g.End(ctx, store.GradingEnd{ID: due[0].ID, State: objects.GradingOK, Record: run, Values: []store.Measured{{Metric: gradedValue, Value: true}}}); err != nil {
@@ -255,7 +266,7 @@ func TestGradingsOnAClosedStore(t *testing.T) {
 	for i, call := range []func() error{
 		func() error { _, err := g.Due(ctx, 1); return err },
 		func() error { _, err := g.Hold(ctx, []string{"x"}, time.Minute); return err },
-		func() error { return g.Wait(ctx, "x", time.Minute, 1) },
+		func() error { return g.Wait(ctx, "x", time.Minute, 1, nil) },
 		func() error { return g.End(ctx, store.GradingEnd{ID: "x"}) },
 		func() error { _, err := g.OfTrials(ctx, []string{"t"}); return err },
 		func() error { return g.HoldKey(ctx, "e", "g", "k") },

@@ -267,13 +267,14 @@ func (e *Engine) GradeLoop(ctx context.Context, every time.Duration) {
 }
 
 // later puts a held grading off after an outage of a core: due again after
-// gradeWait, until gradeOutages of them, when it ends with no value.
-func (e *Engine) later(ctx context.Context, r objects.Grading, end func(reason string) store.GradingEnd, cause error) error {
+// gradeWait, until gradeOutages of them, when it ends with no value. A
+// record that is not nil is what its run did so far.
+func (e *Engine) later(ctx context.Context, r objects.Grading, end func(reason string) store.GradingEnd, cause error, record any) error {
 	if r.Attempts+1 >= gradeOutages {
 		return e.Store.Gradings().End(ctx, end("the run waited out "+fmt.Sprint(gradeOutages)+" outages: "+apierr.LogText(cause)))
 	}
 	e.log().InfoContext(ctx, "a grading waits for a core", "trial", r.Trial, "grader", r.Grader, "error", apierr.LogText(cause))
-	return e.Store.Gradings().Wait(ctx, r.ID, gradeWait, r.Attempts+1)
+	return e.Store.Gradings().Wait(ctx, r.ID, gradeWait, r.Attempts+1, record)
 }
 
 // gradedRun is what a trial's graders read of it: the experiment, the

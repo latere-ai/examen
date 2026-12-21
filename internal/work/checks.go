@@ -90,7 +90,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 		for _, c := range checks {
 			errs = append(errs, e.later(ctx, c.row, func(reason string) store.GradingEnd {
 				return store.GradingEnd{ID: c.row.ID, State: objects.GradingNotRun, Record: objects.CheckRun{Grader: c.row.Grader, State: objects.GradingNotRun, Reason: reason}}
-			}, cause))
+			}, cause, nil))
 		}
 		return errors.Join(errs...)
 	}
@@ -198,7 +198,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	case errors.As(err, &refused) && refused.Code == cella.CodeQuotaExceeded:
 		var errs []error
 		for _, c := range checks {
-			errs = append(errs, e.Store.Gradings().Wait(ctx, c.row.ID, quotaWait, c.row.Attempts))
+			errs = append(errs, e.Store.Gradings().Wait(ctx, c.row.ID, quotaWait, c.row.Attempts, nil))
 		}
 		e.log().InfoContext(ctx, "a trial's checks wait for a place in the owner's sandbox limit", "trial", r.trial.ID)
 		return errors.Join(errs...)

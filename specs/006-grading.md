@@ -376,7 +376,7 @@ measurement per metric, with its `rationale`.
 | one valid `record_judgment` call | `ok` | | one per metric |
 | the response ended with the IR stop reason `refusal` | `refused` | no other | none |
 | no tool call, more than one, input that is not JSON or breaks the schema | `malformed` once the attempts are spent | `JUDGE_MAX_ATTEMPTS` in all | none |
-| Lux or the provider did not answer, or answered a transient error | stays `pending`; the job is queued again with backoff, and this does not count against `JUDGE_MAX_ATTEMPTS` | | |
+| Lux or the provider did not answer, or answered a transient error | stays `pending` and keeps the calls made so far; the job is queued again with backoff and goes on from them, and this does not count against `JUDGE_MAX_ATTEMPTS` | | |
 | Lux refused for spend (`budget_exhausted`, `spend_exceeded`) | `over_budget`; the cell parks `over_budget`, and its retry grades the trial again (spec 005) | no other | none |
 | Lux refused the Key or the model (`model_not_allowed`, `model_not_found`, `model_unpriced`, `key_disabled`) | `gateway_refused` | no other | none |
 | an evidence digest did not match | `evidence_changed` | none sent | none |

@@ -90,7 +90,7 @@ func (b *bench) gradings(t *testing.T) []objects.Grading {
 func (b *bench) release(t *testing.T) {
 	t.Helper()
 	for _, g := range b.gradings(t) {
-		if err := b.st.Gradings().Wait(t.Context(), g.ID, -time.Hour, g.Attempts); err != nil {
+		if err := b.st.Gradings().Wait(t.Context(), g.ID, -time.Hour, g.Attempts, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -262,6 +262,35 @@ func TestJudgmentStatesAtLux(t *testing.T) {
 	_, g = run(t, func(b *bench) { b.lx.unpriced = true })
 	if j := record[objects.Judgment](t, g); j.State != objects.GradingOK || j.Cost != nil || j.Attempts[0].LuxRequest != "msg_1" {
 		t.Fatalf("an answer with no cost: %+v", j)
+	}
+}
+
+// TestAJudgmentKeepsItsCallsOverAnOutage: a judgment that Lux stopped
+// answering keeps the calls it made, their tokens and their cost, and makes
+// no more than JUDGE_MAX_ATTEMPTS that Lux answered in all.
+func TestAJudgmentKeepsItsCallsOverAnOutage(t *testing.T) {
+	st := pgtest.Open(t, false, postgres.Options{})
+	b := newBench(t, st)
+	b.cl.answers[b.g.inventory] = cella.Result{Stdout: `{"metrics": {"entry_found": true, "size": 1}}`}
+	b.grade(t)
+	b.lx.answers, b.lx.down = []string{`{}`}, []int{2, 3}
+	for call := range 2 {
+		b.grade(t)
+		g := b.gradings(t)[2]
+		if g.State != objects.GradingPending || g.Attempts != call+1 {
+			t.Fatalf("a judgment Lux stopped answering: %+v", g)
+		}
+		if j := record[objects.Judgment](t, g); len(j.Attempts) != 1 || j.Attempts[0].LuxRequest != "req_1" || j.Cost == nil || *j.Cost != 1500 || j.Tokens.Input != 900 {
+			t.Fatalf("what a waiting judgment keeps: %+v", j)
+		}
+		b.release(t)
+	}
+	b.grade(t)
+	j := record[objects.Judgment](t, b.gradings(t)[2])
+	n := int64(limits.JudgeMaxAttempts)
+	if j.State != objects.GradingMalformed || len(j.Attempts) != limits.JudgeMaxAttempts || len(b.lx.calls) != limits.JudgeMaxAttempts+2 ||
+		*j.Cost != 1500*n || j.Tokens.Input != 900*n || j.Tokens.Output != 60*n {
+		t.Fatalf("the judgment after %d calls: %+v", len(b.lx.calls), j)
 	}
 }
 

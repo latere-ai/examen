@@ -74,7 +74,7 @@ func (c *change) endGradings(ctx context.Context, cell, reason string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := c.tx.Exec(ctx, `UPDATE gradings SET state = $4, record = jsonb_build_object('grader', grader) || $2::jsonb,
+	if _, err := c.tx.Exec(ctx, `UPDATE gradings SET state = $4, record = coalesce(record, jsonb_build_object('grader', grader)) || $2::jsonb,
 			held_until = NULL, ended_at = $3, updated_at = $3
 		WHERE cell = $1 AND state = ANY($5)`, cell, record, c.now, objects.GradingNotRun, sources(objects.GradingTable, objects.GradingNotRun)); err != nil {
 		return fmt.Errorf("postgres: ending a cell's gradings: %w", err)
@@ -150,11 +150,20 @@ func (g gradings) Hold(ctx context.Context, ids []string, hold time.Duration) ([
 	return out, nil
 }
 
-// Wait leaves a held grading pending, due again after the duration.
-func (g gradings) Wait(ctx context.Context, id string, after time.Duration, attempts int) error {
+// Wait leaves a held grading pending, due again after the duration, with
+// the record its run has so far.
+func (g gradings) Wait(ctx context.Context, id string, after time.Duration, attempts int, record any) error {
+	var kept *string
+	if record != nil {
+		raw, err := recordWith(record, nil)
+		if err != nil {
+			return err
+		}
+		kept = &raw
+	}
 	if _, err := g.s.pool.Exec(ctx, `UPDATE gradings SET held_until = NULL, due_at = coalesce($4::timestamptz, now()) + $2::interval, attempts = $3,
-			updated_at = coalesce($4::timestamptz, now())
-		WHERE id = $1 AND state = 'pending'`, id, interval(after), attempts, g.s.at()); err != nil {
+			record = coalesce($5::jsonb, record), updated_at = coalesce($4::timestamptz, now())
+		WHERE id = $1 AND state = 'pending'`, id, interval(after), attempts, g.s.at(), kept); err != nil {
 		return fmt.Errorf("postgres: putting off a grading: %w", err)
 	}
 	return nil

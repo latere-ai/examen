@@ -34,6 +34,9 @@ here is refused before it is pushed.
   read. A grading whose read a core refuses ends `not_run` with the refusal as
   its reason, and a trial whose ended session's log cannot be read ends
   `infra_failed` at the trial's deadline.
+- A judgment that Lux stops answering midway goes on from the calls it already
+  made. Its record keeps their request ids, tokens and cost, and it makes no
+  more than its two attempts.
 
 ## v0.10.1 - 2026-12-11
 

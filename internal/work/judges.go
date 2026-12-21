@@ -57,15 +57,27 @@ var errLuxUnavailable = errors.New("lux: unavailable")
 // judges"): the evidence its grader names read through the trial's
 // evidence and checked, assembled into one structured call through Lux on
 // a Key the key source leases for the judge, its answer validated and
-// tried again up to JUDGE_MAX_ATTEMPTS when it is malformed.
+// tried again up to JUDGE_MAX_ATTEMPTS when it is malformed. A judgment an
+// outage stopped goes on from the calls it made before.
 func (e *Engine) runJudge(ctx context.Context, row objects.Grading) error {
-	rec := objects.Judgment{Grader: row.Grader, Attempts: []objects.Attempt{}, Cuts: []objects.Cut{}}
+	rec := objects.Judgment{Attempts: []objects.Attempt{}}
+	if len(row.Record) > 0 {
+		if err := json.Unmarshal(row.Record, &rec); err != nil {
+			return fmt.Errorf("work: reading what the judgment %s did so far: %w", row.ID, err)
+		}
+	}
+	rec.Grader, rec.Cuts = row.Grader, []objects.Cut{}
 	end := func(state objects.GradingState, reason string) store.GradingEnd {
 		rec.State, rec.Reason = state, reason
 		return store.GradingEnd{ID: row.ID, State: state, Record: &rec}
 	}
 	wait := func(cause error) error {
-		return e.later(ctx, row, func(reason string) store.GradingEnd { return end(objects.GradingNotRun, reason) }, cause)
+		var made any
+		if len(rec.Attempts) > 0 {
+			rec.State = objects.GradingPending
+			made = &rec
+		}
+		return e.later(ctx, row, func(reason string) store.GradingEnd { return end(objects.GradingNotRun, reason) }, cause, made)
 	}
 	r, err := e.runOfTrial(ctx, row.Trial, tokens.PurposeJudge)
 	why, ended := refusedRead(err)
@@ -133,9 +145,13 @@ func (e *Engine) runJudge(ctx context.Context, row objects.Grading) error {
 	if err := e.Store.Gradings().HoldKey(ctx, r.exp.ID, row.Grader, lease.ID); err != nil {
 		return err
 	}
+	// The cost is known while every call made so far has one.
 	var cost int64
-	priced := true
-	for range limits.JudgeMaxAttempts {
+	priced := rec.Cost != nil || len(rec.Attempts) == 0
+	if rec.Cost != nil {
+		cost = *rec.Cost
+	}
+	for len(rec.Attempts) < limits.JudgeMaxAttempts {
 		resp, requestID, err := e.callJudge(ctx, lease.Value, r.trial.ID, req.Body)
 		var lerr *luxError
 		switch {
