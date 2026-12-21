@@ -108,10 +108,10 @@ func Current(ms []Measurement, producers map[string]string, metrics []string, ha
 
 // BuiltinValues are the measurements of grader builtin a finished trial gets
 // when it reaches done: completed from its outcome, and duration from the
-// times its executor or harness gave. The cost, token, turn and tool-call
-// metrics are not among them: they come from the run's session or, for an
-// external run, from Lux's records once the usage job read them, and an
-// unknown is never written as zero.
+// times its executor or harness gave. The cost and token metrics come from
+// the run's session or, for an external run, from Lux's records once the
+// usage job read them, and the turn and tool-call metrics from a session
+// alone. An unknown is never written as zero.
 func BuiltinValues(t Trial) map[string]any {
 	out := map[string]any{
 		BuiltinDigest(MetricCompleted): t.Outcome == OutcomeCompleted || t.Outcome == OutcomeDeclined,
