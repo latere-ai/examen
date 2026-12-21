@@ -138,8 +138,10 @@ func (c *computer) storedDocument() ([]byte, string, error) {
 }
 
 // AnalyzeCell computes a cell's stored analysis: its summary of every
-// trial-level and cell-level metric, its outcome counts and its spend.
-func AnalyzeCell(in CellInput) (CellAnalysis, error) {
+// trial-level and cell-level metric, or of those named in only, its outcome
+// counts and its spend. A summary's seed is of the whole input, so a metric
+// named alone has the figures it has among the others.
+func AnalyzeCell(in CellInput, only ...string) (CellAnalysis, error) {
 	c, err := cellComputer(in)
 	if err != nil {
 		return CellAnalysis{}, err
@@ -164,6 +166,12 @@ func AnalyzeCell(in CellInput) (CellAnalysis, error) {
 		}
 		of := c.trialMetric(m)
 		r := c.own[cell.Task+"\x00"+of.Digest]
+		if m.Digest == in.Suite.PrimaryMetric && m.Type == TypeBinary {
+			primary = r
+		}
+		if len(only) > 0 && !slices.Contains(only, m.Digest) {
+			continue
+		}
 		g := newGenerator(ProcedureSeed(c.root, m.Digest, taskScope(cell.Task), procSummaryCandidate))
 		switch {
 		case m.level() == LevelCell:
@@ -173,9 +181,6 @@ func AnalyzeCell(in CellInput) (CellAnalysis, error) {
 			out.Summaries[m.Digest] = labelSummary(m, r, labelOrder(m, c.taxonomy(m), r.values), c.z)
 		default:
 			out.Summaries[m.Digest] = cellSummary(m, r, c.p, g)
-		}
-		if m.Digest == in.Suite.PrimaryMetric && m.Type == TypeBinary {
-			primary = r
 		}
 	}
 	out.Spend = spend(cell, ct, primary)

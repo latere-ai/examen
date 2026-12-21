@@ -22,6 +22,8 @@ here is refused before it is pushed.
   effect.
 - Retrying a cell of a complete experiment starts one new comparison of each
   pair. Each further retry used to double the number of comparisons.
+- The grid of an experiment whose suite has many metrics loads faster. Each
+  read computes only the metric it shows.
 
 ## v0.10.1 - 2026-12-11
 

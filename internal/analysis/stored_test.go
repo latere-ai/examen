@@ -4,8 +4,10 @@
 package analysis
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -57,6 +59,43 @@ func TestUnknownCostNeverZero(t *testing.T) {
 	}
 	if a, _ := AnalyzeCell(in); a.Spend.CostPerSuccess != nil {
 		t.Errorf("no success: %v", *a.Spend.CostPerSuccess)
+	}
+}
+
+// A metric's summary is the same bytes whether the cell's analysis computes
+// it alone or with every other one, and naming it computes no other.
+func TestOneMetricOfACell(t *testing.T) {
+	in := golden()
+	cin := CellInput{Parameters: in.Parameters, Suite: in.Suite, Cell: in.Candidate.Cells[0]}
+	all, err := AnalyzeCell(cin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Summaries) < 5 {
+		t.Fatalf("the cell has %d summaries", len(all.Summaries))
+	}
+	for digest, want := range all.Summaries {
+		one, err := AnalyzeCell(cin, digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(one.Summaries) != 1 {
+			t.Fatalf("%s alone computed %d summaries", digest, len(one.Summaries))
+		}
+		a, err := json.Marshal(want, byteExact)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(one.Summaries[digest], byteExact)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(a, b) {
+			t.Fatalf("%s alone is %s, among the others %s", digest, b, a)
+		}
+		if one.InputsDigest != all.InputsDigest || one.Seed != all.Seed || !reflect.DeepEqual(one.Spend, all.Spend) || !reflect.DeepEqual(one.Outcomes, all.Outcomes) {
+			t.Fatalf("%s alone changed the cell's record: %+v, want %+v", digest, one, all)
+		}
 	}
 }
 

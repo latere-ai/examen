@@ -287,7 +287,7 @@ func (Analysis) Summaries(ctx context.Context, e objects.Experiment, cells []obj
 		return nil, err
 	}
 	for i, cell := range read {
-		a, err := analysis.AnalyzeCell(analysis.CellInput{Parameters: analysis.Defaults(), Suite: su.suite, Cell: cell, Taxonomies: maps.Clone(tax)})
+		a, err := analysis.AnalyzeCell(analysis.CellInput{Parameters: analysis.Defaults(), Suite: su.suite, Cell: cell, Taxonomies: maps.Clone(tax)}, metric)
 		if err != nil {
 			return nil, fmt.Errorf("compare: the stored analysis of %s: %w", cells[i].ID, err)
 		}
