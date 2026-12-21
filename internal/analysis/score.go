@@ -29,12 +29,19 @@ func wilsonRaw(p, n, z float64) Interval {
 	return Interval{center - half, center + half}
 }
 
-// wilson is Wilson's interval clamped to [0, 1]: the bounds lie in it in
-// exact arithmetic, and the clamp removes binary64's rounding, which puts
-// the lower bound of 0 of n a hair below 0.
+// wilson is Wilson's interval clamped to [0, 1], in which its bounds lie in
+// exact arithmetic. Binary64 rounds the lower bound of the proportion 0 and
+// the upper bound of 1 to either side of 0 and of 1, so those two are set.
 func wilson(p, n, z float64) Interval {
 	iv := wilsonRaw(p, n, z)
-	return Interval{math.Max(0, iv[0]), math.Min(1, iv[1])}
+	lo, hi := math.Max(0, iv[0]), math.Min(1, iv[1])
+	if p == 0 {
+		lo = 0
+	}
+	if p == 1 {
+		hi = 1
+	}
+	return Interval{lo, hi}
 }
 
 // wilsonCount is Wilson's clamped interval of k of n.

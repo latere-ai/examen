@@ -27,6 +27,9 @@ here is refused before it is pushed.
 - A result with few trials that is a finding only beside others of its family
   says so in its `reason`. It read "no difference can be shown" beside an
   `improved` or `regressed` verdict.
+- The interval of a rate starts at exactly 0 when no trial succeeded and ends
+  at exactly 1 when every trial did. For some numbers of trials it was off by
+  a rounding of about 1e-17.
 
 ## v0.10.1 - 2026-12-11
 

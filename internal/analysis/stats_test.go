@@ -53,11 +53,15 @@ func TestWilson(t *testing.T) {
 	if iv := wilsonCount(5, 5, z95); iv[1] != 1 {
 		t.Errorf("the upper bound of 5 of 5 is %v, want exactly 1", iv[1])
 	}
+	// The lower bound of 0 of n is exactly 0 and the upper bound of n of n
+	// exactly 1, whichever side binary64 rounds them to.
+	for n := 1; n <= 200; n++ {
+		if none, all := wilsonCount(0, n, z95), wilsonCount(n, n, z95); none[0] != 0 || math.Signbit(none[0]) || all[1] != 1 {
+			t.Fatalf("0 of %d has the lower bound %v, and %d of %d the upper bound %v", n, none[0], n, n, all[1])
+		}
+	}
 	// Every interval lies in [0, 1], holds its estimate within binary64's
-	// rounding (the clamp removes a bound rounded outside [0, 1], not one
-	// rounded inside it: 0 of 7 has the lower bound 2.8e-17 and 57 of 57 the upper
-	// bound 1 - 2.2e-16), and k of n
-	// mirrors n - k of n.
+	// rounding, and k of n mirrors n - k of n.
 	for n := 1; n <= 60; n++ {
 		for k := 0; k <= n; k++ {
 			iv := wilsonCount(k, n, z95)
