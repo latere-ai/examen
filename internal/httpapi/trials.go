@@ -439,8 +439,8 @@ func checkRun(rf runFields, rc runContext) (store.Outcome, error) {
 	}
 	duration := o.AgentEndedAt.Sub(o.StartedAt).Seconds()
 	o.Observed = objects.Observed{
-		// Lux's records are read by no path of this release, so what the
-		// run cost is unknown, never zero.
+		// What the run cost is unknown, never zero, until the usage job
+		// settles it from Lux's records.
 		CostState: objects.CostUnknown, Duration: &duration,
 		ServiceVersions: rf.ServiceVersions, ServiceUsage: rf.ServiceUsage, LuxRequests: rf.LuxRequests,
 	}
