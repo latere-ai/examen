@@ -18,10 +18,9 @@ here is refused before it is pushed.
   trial wrote.
 - An authorizer's `judge_models` is applied: `POST /experiments` answers `403
   forbidden`, reason `judge_models`, when a model judge of the suite calls a
-  model none of the globs matches. Before, the member was read and had no
-  effect.
+  model none of the globs matches.
 - Retrying a cell of a complete experiment starts one new comparison of each
-  pair. Each further retry used to double the number of comparisons.
+  pair, however often it is retried.
 - The grid of an experiment whose suite has many metrics loads faster. Each
   read computes only the metric it shows.
 - A result with few trials that is a finding only beside others of its family
