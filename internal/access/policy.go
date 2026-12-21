@@ -20,7 +20,9 @@ import (
 const ReasonUnknownAction = "unknown_action"
 
 // creates are the actions that make an object under the owner they name,
-// or under the caller's subject when they name none.
+// or under the caller's subject when they name none. The owner policy
+// allows them there, and the owner an allow of theirs names is the one the
+// object is recorded under.
 var creates = []string{
 	authorizer.ActionMetricApply, authorizer.ActionGraderApply, authorizer.ActionTaskApply, authorizer.ActionSuiteApply,
 	authorizer.ActionTaxonomyApply, authorizer.ActionCandidateApply, authorizer.ActionExperimentCreate, authorizer.ActionBaselinePin,

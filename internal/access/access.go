@@ -219,26 +219,19 @@ func labeled(action string) bool {
 	return false
 }
 
-// applies are the actions whose allow names the owner a created object is
-// recorded under.
-var applies = []string{
-	authorizer.ActionMetricApply, authorizer.ActionGraderApply, authorizer.ActionTaskApply, authorizer.ActionSuiteApply,
-	authorizer.ActionTaxonomyApply, authorizer.ActionCandidateApply, authorizer.ActionExperimentCreate, authorizer.ActionBaselinePin,
-}
-
 // readsLimits reports whether the allow of an action carries limits Examen
 // holds. The limits of any other allow are not read. A list is asked
 // before a name sent without an owner is resolved, and its allow's owner
 // is the context the name is resolved in.
 func readsLimits(action string) bool {
-	return slices.Contains(applies, action) || action == authorizer.ActionExperimentUpdate || authz.IsList(action)
+	return slices.Contains(creates, action) || action == authorizer.ActionExperimentUpdate || authz.IsList(action)
 }
 
 // held keeps the members an action's allow is read for, each narrowed to
 // the limit of spec 002 it may lower and never raise.
 func held(action string, l authorizer.Limits) authorizer.Limits {
 	var out authorizer.Limits
-	if slices.Contains(applies, action) || authz.IsList(action) {
+	if slices.Contains(creates, action) || authz.IsList(action) {
 		out.Owner = l.Owner
 	}
 	switch action {
