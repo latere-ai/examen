@@ -106,6 +106,13 @@ func TestStratifiedBootstrap(t *testing.T) {
 	}
 }
 
+// fisherP is Fisher's two-sided p-value of a of n_x and c of n_y true, by
+// which Boschloo's test orders its tables.
+func fisherP(a, nx, c, ny int, tol float64) float64 {
+	ft := newFisherTable(a+c, nx, ny, tol)
+	return ft.p[a-ft.lo]
+}
+
 func TestBoschloo(t *testing.T) {
 	p := Defaults()
 	g, tol := p.BoschlooGridPoints, p.TieTolerance
@@ -115,21 +122,21 @@ func TestBoschloo(t *testing.T) {
 	}
 	// The power floor of 5 against 5: every candidate trial true, every
 	// reference trial false, gives 2·(0.4995·0.5005)^5 on the fixed grid.
-	b, f := boschloo(5, 5, 0, 5, g, tol)
+	b := boschloo(5, 5, 0, 5, g, tol)
 	want := 2 * math.Pow(0.4995*0.5005, 5)
 	if math.Abs(b-want) > 1e-15 || !near(b, 0.0019531, 7) {
 		t.Errorf("Boschloo 5/5 against 0/5 = %v, want %v", b, want)
 	}
-	if math.Abs(f-2.0/252) > 1e-15 {
+	if f := fisherP(5, 5, 0, 5, tol); math.Abs(f-2.0/252) > 1e-15 {
 		t.Errorf("Fisher 5/5 against 0/5 = %v, want 2/252", f)
 	}
 	// Equal tables give 1; a table and its mirror the same p-value.
-	if b, _ := boschloo(3, 5, 3, 5, g, tol); math.Abs(b-1) > 1e-12 {
+	if b := boschloo(3, 5, 3, 5, g, tol); math.Abs(b-1) > 1e-12 {
 		t.Errorf("equal tables: %v, want 1", b)
 	}
-	b1, _ := boschloo(1, 6, 5, 7, g, tol)
-	b2, _ := boschloo(5, 7, 1, 6, g, tol)
-	b3, _ := boschloo(5, 6, 2, 7, g, tol)
+	b1 := boschloo(1, 6, 5, 7, g, tol)
+	b2 := boschloo(5, 7, 1, 6, g, tol)
+	b3 := boschloo(5, 6, 2, 7, g, tol)
 	if math.Abs(b1-b2) > 1e-12 || math.Abs(b1-b3) > 1e-12 {
 		t.Errorf("mirrored tables: %v, %v, %v", b1, b2, b3)
 	}
@@ -141,7 +148,7 @@ func TestBoschloo(t *testing.T) {
 		for ny := 1; ny <= 8; ny++ {
 			for a := 0; a <= nx; a++ {
 				for c := 0; c <= ny; c++ {
-					b, f := boschloo(a, nx, c, ny, 20, tol)
+					b, f := boschloo(a, nx, c, ny, 20, tol), fisherP(a, nx, c, ny, tol)
 					if b > f+1e-12 || b <= 0 || b > 1 {
 						t.Fatalf("%d/%d against %d/%d: Boschloo %v, Fisher %v", a, nx, c, ny, b, f)
 					}
@@ -150,7 +157,7 @@ func TestBoschloo(t *testing.T) {
 		}
 	}
 	// A known value: 7/12 against 1/10.
-	b, _ = boschloo(7, 12, 1, 10, g, tol)
+	b = boschloo(7, 12, 1, 10, g, tol)
 	if b <= 0.005 || b >= 0.05 {
 		t.Errorf("7/12 against 1/10: %v", b)
 	}

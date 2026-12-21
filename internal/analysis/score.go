@@ -124,9 +124,9 @@ func agrestiCaffo(x, y []stratum, z float64) Interval {
 // level; among equal widths, the one whose tails P(B < l) and P(B >= u)
 // differ least, two differences within tol of each other read as equal;
 // then the smallest l. ok is false when no pair reaches the level.
-func osRanks(n int, q, level, tol float64) (l, u int, cover float64, ok bool) {
+func osRanks(n int, q, level, tol float64) (l, u int, ok bool) {
 	if n < 2 {
-		return 0, 0, 0, false
+		return 0, 0, false
 	}
 	lq, l1q := mathx.Log(q), mathx.Log(1-q)
 	pmf := make([]float64, n+1)
@@ -156,16 +156,16 @@ func osRanks(n int, q, level, tol float64) (l, u int, cover float64, ok bool) {
 			}
 		}
 		if best != 0 {
-			return best, best + width, below[best+width] - below[best], true
+			return best, best + width, true
 		}
 	}
-	return 0, 0, 0, false
+	return 0, 0, false
 }
 
 // orderStatInterval is the order-statistic interval of the quantile q of
 // the sorted values s at the level, when one exists.
 func orderStatInterval(s []float64, q, level, tol float64) (Interval, bool) {
-	l, u, _, ok := osRanks(len(s), q, level, tol)
+	l, u, ok := osRanks(len(s), q, level, tol)
 	if !ok {
 		return Interval{}, false
 	}

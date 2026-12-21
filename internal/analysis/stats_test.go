@@ -191,6 +191,18 @@ func TestQuantileType7(t *testing.T) {
 	}
 }
 
+// coverage is the probability that the quantile q of n values lies between
+// the order statistics of the ranks l and u: that at least l and fewer than
+// u of them are below it.
+func coverage(n int, q float64, l, u int) float64 {
+	sum := 0.0
+	for i := l; i < u; i++ {
+		choose, _ := new(big.Float).SetInt(new(big.Int).Binomial(int64(n), int64(i))).Float64()
+		sum += choose * math.Pow(q, float64(i)) * math.Pow(1-q, float64(n-i))
+	}
+	return sum
+}
+
 // The ranks of the order-statistic interval follow the rule and the worked
 // examples, and its binomial coverage reaches its level.
 func TestOrderStatisticInterval(t *testing.T) {
@@ -215,7 +227,8 @@ func TestOrderStatisticInterval(t *testing.T) {
 		{34, 0.9, delta, 0, 0, 0},
 		{35, 0.9, delta, 24, 35, 0.9749},
 	} {
-		l, u, cover, ok := osRanks(c.n, c.q, c.lv, tol)
+		l, u, ok := osRanks(c.n, c.q, c.lv, tol)
+		cover := coverage(c.n, c.q, l, u)
 		if c.l == 0 {
 			if ok {
 				t.Errorf("n = %d, q = %v at %v: ranks [%d, %d], want none", c.n, c.q, c.lv, l, u)
@@ -228,16 +241,17 @@ func TestOrderStatisticInterval(t *testing.T) {
 	}
 	// MIN_TRIALS_FOR_P90_INTERVAL is the pair rule's own threshold at the
 	// default level.
-	if _, _, _, ok := osRanks(p.MinTrialsForP90Interval-1, 0.9, level, tol); ok {
+	if _, _, ok := osRanks(p.MinTrialsForP90Interval-1, 0.9, level, tol); ok {
 		t.Error("a p90 below MIN_TRIALS_FOR_P90_INTERVAL found ranks")
 	}
-	if _, _, _, ok := osRanks(p.MinTrialsForP90Interval, 0.9, level, tol); !ok {
+	if _, _, ok := osRanks(p.MinTrialsForP90Interval, 0.9, level, tol); !ok {
 		t.Error("a p90 at MIN_TRIALS_FOR_P90_INTERVAL found no ranks")
 	}
 	// Every found pair covers at its level, for n up to 200.
 	for n := 2; n <= 200; n++ {
 		for _, q := range []float64{0.5, 0.9} {
-			l, u, cover, ok := osRanks(n, q, level, tol)
+			l, u, ok := osRanks(n, q, level, tol)
+			cover := coverage(n, q, l, u)
 			if ok && (cover < level || l < 1 || u > n || l >= u) {
 				t.Fatalf("n = %d, q = %v: [%d, %d] covers %v", n, q, l, u, cover)
 			}
@@ -250,7 +264,7 @@ func TestOrderStatisticInterval(t *testing.T) {
 	if !ok || iv != (Interval{1, 6}) {
 		t.Errorf("median of 1 … 6: %v %v, want [1, 6]", iv, ok)
 	}
-	if _, _, _, ok := osRanks(1, 0.5, level, tol); ok {
+	if _, _, ok := osRanks(1, 0.5, level, tol); ok {
 		t.Error("one value has ranks")
 	}
 }
@@ -328,7 +342,7 @@ func TestModeShareAgainstRepeatRate(t *testing.T) {
 // against 5 from m = 7, of 10 against 10 from m = 4,619.
 func TestPowerFloorThresholds(t *testing.T) {
 	p := Defaults()
-	b, _ := boschloo(5, 5, 0, 5, p.BoschlooGridPoints, p.TieTolerance)
+	b := boschloo(5, 5, 0, 5, p.BoschlooGridPoints, p.TieTolerance)
 	from := func(floor float64) int {
 		for m := 1; ; m++ {
 			if floor > p.FalseDiscoveryRate/float64(m) {

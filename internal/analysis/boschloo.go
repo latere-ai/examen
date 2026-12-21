@@ -46,16 +46,9 @@ func newFisherTable(k, nx, ny int, tol float64) fisherTable {
 	return fisherTable{lo: lo, p: f}
 }
 
-// fisherP is Fisher's two-sided p-value of a of n_x and c of n_y true: the
-// statistic Boschloo's test orders tables by, reported nowhere as a test
-// of its own.
-func fisherP(a, nx, c, ny int, tol float64) float64 {
-	ft := newFisherTable(a+c, nx, ny, tol)
-	return ft.p[a-ft.lo]
-}
-
-// boschloo is Boschloo's exact unconditional test of a of n_x against c of
-// n_y true, two-sided, and Fisher's p-value of the table, which orders it.
+// boschloo is the p-value of Boschloo's exact unconditional test of a of
+// n_x against c of n_y true, two-sided. F, Fisher's two-sided p-value of a
+// table, orders the tables and is reported nowhere as a test of its own.
 // Every table (i, j) at least as extreme as the observed one, F(i, j) <=
 // F(a, c)·(1 + tol), enters the sum, and the p-value is its largest
 // probability over the fixed grid pi_g = (g - 1/2)/G, g = 1 … G, of the
@@ -66,13 +59,13 @@ func fisherP(a, nx, c, ny int, tol float64) float64 {
 // The sum runs over i ascending, and for each i over its extreme j
 // ascending, as px(i)·Σ_j py(j); every probability is computed in log
 // space.
-func boschloo(a, nx, c, ny, grid int, tol float64) (p, fisher float64) {
+func boschloo(a, nx, c, ny, grid int, tol float64) float64 {
 	n := nx + ny
 	tables := make([]fisherTable, n+1)
 	for k := range tables {
 		tables[k] = newFisherTable(k, nx, ny, tol)
 	}
-	fisher = tables[a+c].p[a-tables[a+c].lo]
+	fisher := tables[a+c].p[a-tables[a+c].lo]
 	limit := float64(fisher * (1 + tol))
 	extreme := make([][]int, nx+1)
 	for i := range extreme {
@@ -92,6 +85,7 @@ func boschloo(a, nx, c, ny, grid int, tol float64) (p, fisher float64) {
 		lcy[j] = mathx.LogChoose(ny, j)
 	}
 	py := make([]float64, ny+1)
+	p := 0.0
 	for g := 1; g <= grid; g++ {
 		pi := (float64(g) - 0.5) / float64(grid)
 		lp, l1p := mathx.Log(pi), mathx.Log(1-pi)
@@ -112,5 +106,5 @@ func boschloo(a, nx, c, ny, grid int, tol float64) (p, fisher float64) {
 		}
 		p = max(p, total)
 	}
-	return min(p, 1), fisher
+	return min(p, 1)
 }

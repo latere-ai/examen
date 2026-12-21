@@ -23,7 +23,7 @@ func quantileLevel(a Aggregate) float64 {
 // at the level: the size a delta of two quantiles names in its sentence.
 func minRanks(q, level, tol float64) int {
 	for n := 2; n <= 10000; n++ {
-		if _, _, _, ok := osRanks(n, q, level, tol); ok {
+		if _, _, ok := osRanks(n, q, level, tol); ok {
 			return n
 		}
 	}

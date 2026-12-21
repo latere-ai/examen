@@ -117,9 +117,9 @@ func cellComputer(in CellInput) (*computer, error) {
 	return c, nil
 }
 
-// storedDocument is a stored figure's inputs document: the cell's or
-// candidate's finished trials with the measurements they read.
-func (c *computer) storedDocument() ([]byte, string, error) {
+// storedDigest is the digest of a stored figure's inputs document: the
+// cell's or candidate's finished trials with the measurements they read.
+func (c *computer) storedDigest() (string, error) {
 	doc := struct {
 		AnalysisVersion string     `json:"analysis_version"`
 		Parameters      Parameters `json:"parameters"`
@@ -127,14 +127,13 @@ func (c *computer) storedDocument() ([]byte, string, error) {
 	}{AnalysisVersion: Version, Parameters: c.p, Tasks: c.inputsDocument().Candidate.Tasks}
 	b, err := json.Marshal(doc, id.RenderOptions)
 	if err != nil {
-		return nil, "", fmt.Errorf("analysis: rendering the inputs document: %w", err)
+		return "", fmt.Errorf("analysis: rendering the inputs document: %w", err)
 	}
 	canon, err := id.Canonical(b)
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
-	digest, err := id.DigestJSON(canon)
-	return canon, digest, err
+	return id.DigestJSON(canon)
 }
 
 // AnalyzeCell computes a cell's stored analysis: its summary of every
@@ -146,7 +145,7 @@ func AnalyzeCell(in CellInput, only ...string) (CellAnalysis, error) {
 	if err != nil {
 		return CellAnalysis{}, err
 	}
-	_, digest, err := c.storedDocument()
+	digest, err := c.storedDigest()
 	if err != nil {
 		return CellAnalysis{}, err
 	}
@@ -217,7 +216,7 @@ func AnalyzeCandidate(in CandidateInput) (CandidateAnalysis, error) {
 	}
 	c.pair()
 	c.readAll()
-	_, digest, err := c.storedDocument()
+	digest, err := c.storedDigest()
 	if err != nil {
 		return CandidateAnalysis{}, err
 	}

@@ -341,7 +341,7 @@ func (c *computer) boschlooFloor(nx, ny int) float64 {
 	if f, ok := c.floors[key]; ok {
 		return f
 	}
-	f, _ := boschloo(nx, nx, 0, ny, c.p.BoschlooGridPoints, c.p.TieTolerance)
+	f := boschloo(nx, nx, 0, ny, c.p.BoschlooGridPoints, c.p.TieTolerance)
 	if c.floors == nil {
 		c.floors = map[[2]int]float64{}
 	}
@@ -368,7 +368,7 @@ func (c *computer) taskRate(pl *plan, x, y []float64) {
 		return
 	}
 	pl.res.DeltaInterval = &DeltaInterval{Interval: newcombe(kx, nx, ky, ny, c.z)}
-	p, _ := boschloo(kx, nx, ky, ny, c.p.BoschlooGridPoints, c.p.TieTolerance)
+	p := boschloo(kx, nx, ky, ny, c.p.BoschlooGridPoints, c.p.TieTolerance)
 	pl.setTest(methodBoschloo, statFisherP, testResult{p: p, exact: true}, false)
 	pl.floor, pl.floorOK = c.boschlooFloor(nx, ny), true
 	pl.floorWhat = sizes(nx, ny)
