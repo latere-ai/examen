@@ -16,6 +16,10 @@ here is refused before it is pushed.
 - A model judge whose `inputs` name `files` reads them from the trial's
   working directory. It was given an empty section for each, whatever the
   trial wrote.
+- An authorizer's `judge_models` is applied: `POST /experiments` answers `403
+  forbidden`, reason `judge_models`, when a model judge of the suite calls a
+  model none of the globs matches. Before, the member was read and had no
+  effect.
 
 ## v0.10.1 - 2026-12-11
 

@@ -54,8 +54,8 @@ type Limits struct {
 	// Executors are the executors an experiment may use; empty is every
 	// configured one.
 	Executors []string `json:"executors,omitempty"`
-	// JudgeModels are globs over the model ids a model judge may call;
-	// empty is all.
+	// JudgeModels are globs over the model ids a model judge may call, *
+	// matching any run of characters, / included; empty is all.
 	JudgeModels []string `json:"judge_models,omitempty"`
 	// CredentialAudiences are the audiences a program candidate may be
 	// given owner tokens for; empty is none.

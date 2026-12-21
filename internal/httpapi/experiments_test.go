@@ -250,6 +250,21 @@ func TestCreateLimits(t *testing.T) {
 	if d := x.refuse(403, apierr.CodeForbidden, http.MethodPost, "/v1/experiments", "t-alice", body(nil)); d["reason"] != "executors" {
 		t.Fatalf("executors %v", d)
 	}
+	judge := x.apply("graders", "judge", map[string]any{"kind": "model_judge", "produces": []string{f.quality}, "model_judge": map[string]any{"model": "anthropic/claude-haiku-5.5", "prompt": "rate"}})
+	judged := body(map[string]any{"suite": x.apply("suites", "judged", map[string]any{"tasks": []string{f.taskA}, "metrics": []string{f.quality}, "primary_metric": f.quality, "graders": []string{judge}})})
+	for _, globs := range [][]string{{"openai/*"}, {"claude-*"}, {"anthropic/claude-haiku-5"}, {"anthropic/claude-haiku-5?5"}} {
+		limits.set(map[string]any{"judge_models": globs})
+		if d := x.refuse(403, apierr.CodeForbidden, http.MethodPost, "/v1/experiments", "t-alice", judged); d["reason"] != "judge_models" || d["field"] != "suite" || !strings.Contains(d["detail"].(string), "the grader judge ") {
+			t.Fatalf("judge models %v: %v", globs, d)
+		}
+		x.must(http.StatusCreated, http.MethodPost, "/v1/experiments", "t-alice", body(nil))
+	}
+	// A judge a glob matches passes the limit, and is refused here only for
+	// want of the Lux it calls.
+	for _, globs := range [][]string{{"openai/*", "anthropic/claude-*"}, {"*haiku*"}, {"anthropic/claude-haiku-5.5"}, {"*"}} {
+		limits.set(map[string]any{"judge_models": globs})
+		x.refuse(422, apierr.CodeCoreNotConfigured, http.MethodPost, "/v1/experiments", "t-alice", judged)
+	}
 	limits.set(map[string]any{"budget": "assigned"})
 	if d := x.refuse(403, apierr.CodeForbidden, http.MethodPost, "/v1/experiments", "t-alice", body(nil)); d["reason"] != "budget" {
 		t.Fatalf("budget %v", d)
@@ -263,7 +278,7 @@ func TestCreateLimits(t *testing.T) {
 		t.Fatalf("active %v", d)
 	}
 	limits.set(nil)
-	for range 14 {
+	for range 10 {
 		x.must(http.StatusCreated, http.MethodPost, "/v1/experiments", "t-alice", body(nil))
 	}
 	if d := x.refuse(422, apierr.CodeLimitExceeded, http.MethodPost, "/v1/experiments", "t-alice", body(nil)); d["constant"] != "MAX_ACTIVE_EXPERIMENTS_PER_OWNER" {
@@ -304,6 +319,8 @@ func (l *limitPolicy) Authorize(ctx context.Context, c access.Caller, q access.Q
 			d.Limits.MaxActiveExperiments = v.(int)
 		case "executors":
 			d.Limits.Executors = v.([]string)
+		case "judge_models":
+			d.Limits.JudgeModels = v.([]string)
 		case "budget":
 			d.Limits.Budget = v.(string)
 		}

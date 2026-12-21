@@ -11,6 +11,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -750,6 +751,31 @@ func (s *Server) resolveAgents(r *http.Request, c access.Caller, eid string, p p
 	return nil
 }
 
+// judgeOutside is the first grader by name that calls a model no glob
+// matches, and "" when there is none or no glob is set.
+func judgeOutside(globs []string, graders map[string]objects.Grader) string {
+	if len(globs) == 0 {
+		return ""
+	}
+	first := ""
+	for _, g := range graders {
+		if g.ModelJudge == nil || (first != "" && first < g.Name) {
+			continue
+		}
+		if !slices.ContainsFunc(globs, func(glob string) bool { return modelMatches(glob, g.ModelJudge.Model) }) {
+			first = g.Name
+		}
+	}
+	return first
+}
+
+// modelMatches reports whether a model id matches a glob of an allow: *
+// matches any run of characters, / included, and every other character
+// matches itself.
+func modelMatches(glob, model string) bool {
+	return regexp.MustCompile("^" + strings.ReplaceAll(regexp.QuoteMeta(glob), `\*`, ".*") + "$").MatchString(model)
+}
+
 // limit is a 403 a limit of the allow made, with its figure.
 func limit(action, reason string, figure int, field string) error {
 	f := float64(figure)
@@ -821,6 +847,10 @@ func (s *Server) createExperiment(w http.ResponseWriter, r *http.Request, c acce
 		if len(l.Executors) > 0 && !slices.Contains(l.Executors, objects.ExecutorOf(cb.Kind)) {
 			return limit(authorizer.ActionExperimentCreate, "executors", len(l.Executors), "candidates["+itoa(i)+"]")
 		}
+	}
+	if name := judgeOutside(l.JudgeModels, p.resolved.Graders); name != "" {
+		f := float64(len(l.JudgeModels))
+		return &apierr.Error{Code: apierr.CodeForbidden, Reason: "judge_models", Figure: &f, Field: "suite", Detail: "experiment.create: the grader " + name + " calls a model the allow's judge_models do not match"}
 	}
 	budget := ""
 	switch {
