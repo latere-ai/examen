@@ -49,9 +49,9 @@ type files struct {
 	tokens  []string
 	outage  bool
 	// reads counts the objects served whole; an object below down
-	// answers an outage.
-	reads int
-	down  string
+	// answers an outage, and one below refuse 403.
+	reads        int
+	down, refuse string
 	// refuseWrites answers every write 403, as a store whose authorizer
 	// does not let the owner token write there.
 	refuseWrites bool
@@ -126,6 +126,11 @@ func (f *files) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if f.down != "" && strings.HasPrefix(path, f.down) {
 		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	if f.refuse != "" && strings.HasPrefix(path, f.refuse) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error":{"code":"forbidden"}}`)
 		return
 	}
 	b, ok := f.objects[path]

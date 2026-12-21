@@ -68,7 +68,7 @@ func (e *Engine) runJudge(ctx context.Context, row objects.Grading) error {
 		return e.later(ctx, row, func(reason string) store.GradingEnd { return end(objects.GradingNotRun, reason) }, cause)
 	}
 	r, err := e.runOfTrial(ctx, row.Trial, tokens.PurposeJudge)
-	why, ended := signInEnded(err)
+	why, ended := refusedRead(err)
 	switch {
 	case errors.Is(err, errEvidenceChanged):
 		return e.Store.Gradings().End(ctx, end(objects.GradingEvidenceChanged, err.Error()))
@@ -100,7 +100,7 @@ func (e *Engine) runJudge(ctx context.Context, row objects.Grading) error {
 		// met here.
 		req, err = grade.Assemble(g, row.Grader, r.trial.ID, produces, ev, limits.JudgeMaxInputBytes)
 	}
-	why, ended = signInEnded(err)
+	why, ended = refusedRead(err)
 	switch {
 	case errors.Is(err, errEvidenceChanged):
 		return e.Store.Gradings().End(ctx, end(objects.GradingEvidenceChanged, err.Error()))

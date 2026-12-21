@@ -143,6 +143,40 @@ func TestCheckRunsThatFailThemselves(t *testing.T) {
 	}
 }
 
+// TestEvidenceACoreRefuses: a read the files store refuses ends the checks
+// and the judgment not run, with the refusal as the reason, and a refused
+// token is asked for again.
+func TestEvidenceACoreRefuses(t *testing.T) {
+	st := pgtest.Open(t, false, postgres.Options{})
+	b := newBench(t, st)
+	b.fs.refuse = "files/conversations/"
+	b.grade(t)
+	b.grade(t)
+	list := b.gradings(t)
+	for _, g := range list[:2] {
+		if run := record[objects.CheckRun](t, g); run.State != objects.GradingNotRun || !strings.Contains(run.Reason, "evidence_unreadable") || !strings.Contains(run.Reason, "403") {
+			t.Fatalf("a check over refused files: %+v", run)
+		}
+	}
+	if j := record[objects.Judgment](t, list[2]); j.State != objects.GradingNotRun || !strings.Contains(j.Reason, "evidence_unreadable") || len(b.lx.calls) != 0 {
+		t.Fatalf("a judgment over refused files: %+v after %d calls", j, len(b.lx.calls))
+	}
+
+	b = newBench(t, st)
+	b.fs.refuse = "files/evals/graders/"
+	b.grade(t)
+	if run := record[objects.CheckRun](t, b.gradings(t)[0]); run.State != objects.GradingNotRun || !strings.Contains(run.Reason, "files_changed") {
+		t.Fatalf("check files that are refused: %+v", run)
+	}
+
+	b = newBench(t, st)
+	b.fs.valid = func(string) bool { return false }
+	b.grade(t)
+	if g := b.gradings(t)[0]; g.State != objects.GradingPending || g.Attempts != 1 {
+		t.Fatalf("a refused token: %+v", g)
+	}
+}
+
 // TestEvidenceThatChanged: a log whose digest is not the trial's, and a
 // file whose bytes are not the ones the log recorded, run no check and
 // send no judgment.
@@ -356,14 +390,23 @@ func TestJudgeEvidenceReadsTheRun(t *testing.T) {
 	}
 	r.folder = "files/f/work"
 	m.err = &tokens.RefusedError{Reason: "sign_in_not_kept"}
-	if _, ok := signInEnded(func() error {
+	if _, ok := refusedRead(func() error {
 		_, err := e.judgeEvidence(t.Context(), r, objects.JudgeInputs{Outputs: []string{"workspace/"}})
 		return err
 	}()); !ok {
 		t.Fatal("a refused token did not end the read")
 	}
-	if _, ok := signInEnded(errors.New("other")); ok {
-		t.Fatal("another error read as a sign-in that ended")
+	if _, ok := refusedRead(errors.New("other")); ok {
+		t.Fatal("another error read as a refusal")
+	}
+	// A core's refusal ends the read, but for one of the token, which the
+	// next round asks for again.
+	for status, final := range map[int]bool{http.StatusForbidden: true, http.StatusNotFound: true, http.StatusUnauthorized: false} {
+		for _, err := range []error{&arca.RefusedError{Status: status}, &topos.RefusedError{Status: status}} {
+			if _, ok := refusedRead(err); ok != final || outage(err) == final {
+				t.Fatalf("%v: refused %t, waited out %t", err, ok, outage(err))
+			}
+		}
 	}
 	if !errors.Is(scrubURL(&url.Error{Op: "Get", URL: "http://x", Err: io.EOF}), io.EOF) || !errors.Is(scrubURL(io.EOF), io.EOF) {
 		t.Fatal("scrubURL")

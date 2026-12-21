@@ -295,6 +295,10 @@ type gradedRun struct {
 // records.
 var errEvidenceChanged = errors.New("work: the trial's evidence changed since it was recorded")
 
+// errUnread is a trial whose session's log gives no evidence: the trial
+// names none, or an event of it does not decode.
+var errUnread = errors.New("work: the trial's session log could not be read")
+
 // runOfTrial reads what a trial's graders read: the session's log through
 // the transcript's pinned event, its digest checked against the one the
 // trial records.
@@ -330,11 +334,11 @@ func (e *Engine) runOfTrial(ctx context.Context, tid, purpose string) (gradedRun
 		}
 	}
 	if transcript == nil || e.Topos == nil {
-		return r, fmt.Errorf("work: trial %s has no session log to grade", tid)
+		return r, fmt.Errorf("%w: trial %s has none to grade", errUnread, tid)
 	}
 	session, seq, ok := sessionRef(transcript.Path)
 	if !ok {
-		return r, fmt.Errorf("work: trial %s's transcript is no session log", tid)
+		return r, fmt.Errorf("%w: trial %s's transcript names no session", errUnread, tid)
 	}
 	token, err := e.Topos.Tokens.Token(ctx, tokens.Request{Owner: exp.Owner, Subject: exp.CreatedBy, Audience: e.Topos.Audience, Experiment: exp.ID, Purpose: purpose})
 	if err != nil {
@@ -350,7 +354,7 @@ func (e *Engine) runOfTrial(ctx context.Context, tid, purpose string) (gradedRun
 	}
 	events = slices.DeleteFunc(events, func(ev topos.Event) bool { return ev.Seq > seq })
 	if r.ev, err = topos.EvidenceOf(events); err != nil {
-		return r, err
+		return r, fmt.Errorf("%w: %w", errUnread, err)
 	}
 	if r.ev.LogDigest != transcript.Digest {
 		return r, errEvidenceChanged
@@ -479,22 +483,36 @@ func (h *headOf) text(whole bool) (string, bool) {
 	return string(b), text(b)
 }
 
-// signInEnded is why a minter's refusal ends a grading: the owner's
-// sign-in no longer acts for them, so nothing more is read or run as them.
-func signInEnded(err error) (string, bool) {
+// refusedRead is why a refusal ends a grading: the owner's sign-in no
+// longer acts for them, or a core refused the read of the trial's evidence
+// and would refuse it again.
+func refusedRead(err error) (string, bool) {
 	var mint *tokens.RefusedError
-	if errors.As(err, &mint) {
+	var files *arca.RefusedError
+	var run *topos.RefusedError
+	switch {
+	case errors.As(err, &mint):
 		return "the owner's sign-in no longer acts for them: " + mint.Reason, true
+	case errors.As(err, &files) && files.Status != http.StatusUnauthorized:
+		return "evidence_unreadable: the files store refused the read: " + files.Error(), true
+	case errors.As(err, &run) && run.Status != http.StatusUnauthorized:
+		return "evidence_unreadable: Topos refused the read of the session's log: " + run.Error(), true
 	}
 	return "", false
 }
 
-// outage reports whether err is a core not answering, which a grading
-// waits out.
+// outage reports whether err is one a grading waits out: a core not
+// answering or not taking the token, which the next round asks for again,
+// or a session's log that could not be read.
 func outage(err error) bool {
+	var files *arca.RefusedError
+	var run *topos.RefusedError
 	return errors.Is(err, arca.ErrUnavailable) || errors.Is(err, cella.ErrUnavailable) || errors.Is(err, topos.ErrUnavailable) ||
 		errors.Is(err, tokens.ErrUnavailable) ||
-		errors.Is(err, origo.ErrUnavailable)
+		errors.Is(err, origo.ErrUnavailable) ||
+		errors.Is(err, errUnread) ||
+		(errors.As(err, &files) && files.Status == http.StatusUnauthorized) ||
+		(errors.As(err, &run) && run.Status == http.StatusUnauthorized)
 }
 
 // produced are a grader's metrics the suite lists, in its order.

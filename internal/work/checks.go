@@ -95,7 +95,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 		return errors.Join(errs...)
 	}
 	r, err := e.runOfTrial(ctx, first.Trial, tokens.PurposeTrial)
-	why, ended := signInEnded(err)
+	why, ended := refusedRead(err)
 	switch {
 	case errors.Is(err, errEvidenceChanged):
 		return endAll(objects.GradingNotRun, "evidence_changed: "+err.Error(), checks)
@@ -114,7 +114,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 		checks[i].grader = g
 	}
 	workToken, err := e.workToken(ctx, r, tokens.PurposeTrial)
-	why, ended = signInEnded(err)
+	why, ended = refusedRead(err)
 	switch {
 	case errors.Is(err, errEvidenceChanged):
 		return endAll(objects.GradingNotRun, "evidence_changed: "+err.Error(), checks)
@@ -127,7 +127,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	}
 	for i := range checks {
 		files, why, err := e.checkFiles(ctx, r, checks[i].grader)
-		if reason, ended := signInEnded(err); ended {
+		if reason, ended := refusedRead(err); ended {
 			return endAll(objects.GradingNotRun, reason, checks)
 		}
 		switch {
@@ -139,7 +139,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 		checks[i].files, checks[i].notRun = files, why
 	}
 	refs, refWhy, err := e.references(ctx, r)
-	if reason, ended := signInEnded(err); ended {
+	if reason, ended := refusedRead(err); ended {
 		return endAll(objects.GradingNotRun, reason, checks)
 	}
 	switch {
@@ -160,7 +160,7 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	g := e.Grading
 	ask := tokens.Request{Owner: r.exp.Owner, Subject: r.exp.CreatedBy, Audience: g.CellaAudience, Experiment: r.exp.ID, Purpose: tokens.PurposeTrial}
 	token, err := g.Tokens.Token(ctx, ask)
-	why, ended = signInEnded(err)
+	why, ended = refusedRead(err)
 	switch {
 	case ended:
 		return endAll(objects.GradingNotRun, why, checks)
@@ -234,9 +234,12 @@ func (e *Engine) runChecks(ctx context.Context, rows []objects.Grading) error {
 	if errors.Is(writeErr, errUploadEnded) || errors.Is(writeErr, io.ErrClosedPipe) {
 		writeErr = nil
 	}
+	why, ended = refusedRead(writeErr)
 	switch {
 	case errors.Is(writeErr, errEvidenceChanged):
 		return endAll(objects.GradingNotRun, "evidence_changed: "+writeErr.Error(), checks)
+	case ended:
+		return endAll(objects.GradingNotRun, why, checks)
 	case outage(writeErr):
 		return wait(writeErr)
 	case writeErr != nil:
@@ -538,7 +541,7 @@ func (e *Engine) checkFiles(ctx context.Context, r gradedRun, g objects.Grader) 
 	folder := strings.Trim(ref.Path, "/")
 	entries, err := gr.Arca.List(ctx, token, r.exp.Owner, folder)
 	var refused *arca.RefusedError
-	if errors.As(err, &refused) && (refused.Status == http.StatusNotFound || refused.Status == http.StatusForbidden) {
+	if errors.As(err, &refused) && refused.Status != http.StatusUnauthorized {
 		return nil, "files_changed: the check's files are not readable at " + folder + ": " + refused.Error(), nil
 	}
 	if err != nil {
@@ -556,6 +559,9 @@ func (e *Engine) checkFiles(ctx context.Context, r gradedRun, g objects.Grader) 
 			return nil, "files_over_limit: the check's files hold more than 64 MiB", nil
 		}
 		data, err := gr.Arca.Read(ctx, token, r.exp.Owner, en.Path, checkFilesLimit)
+		if errors.As(err, &refused) && refused.Status != http.StatusUnauthorized {
+			return nil, "files_changed: the check's file " + en.Path + " is not readable: " + refused.Error(), nil
+		}
 		if err != nil {
 			return nil, "", err
 		}

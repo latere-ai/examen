@@ -1569,7 +1569,8 @@ true, the rollout's key as `rollout`, spec 005's labels as metadata, an
 that ended, or stopped idle short of its end, ends its trial by the
 outcome table, and one that stopped idle is ended. A session gone at
 Topos ends its trial `infra_failed` with `rollout_lost`, and one past
-the trial's deadline `deadline_passed`. A trial that ends `canceled`
+the trial's deadline, or one that ended and whose log could not be read by
+then, `deadline_passed`. A trial that ends `canceled`
 while its session runs, at a cancel or a parked cell, or before its
 session's create was answered, marks the session to stop: an interrupt,
 then an end. A minter that keeps no sign-in parks the cell `blocked`
@@ -1625,9 +1626,10 @@ system under test ever ran in the sandbox; the labels the minter
 answers with its token are written on the sandbox, so it is in the
 owner's tenancy. Every file is read from the owner's Arca space as the
 owner and its SHA-256 checked against the log's record, and a check's
-files against its pin; a mismatch, a log gone at Topos, or a sign-in
-that no longer acts for the owner ends the checks `not_run` with the
-reason. An outage of a core waits a minute and is taken again, up to 30
+files against its pin; a mismatch, a log gone at Topos, a read a core
+refused, or a sign-in that no longer acts for the owner ends the checks
+`not_run` with the reason. An outage of a core, a token it did not take or
+a log that does not decode waits a minute and is taken again, up to 30
 times; Cella's sandbox limit waits two minutes and spends nothing. The
 gradings are rows of their own (`gradings`), held by one replica while
 they run, and taken by a loop of their own every `REPORT_INTERVAL`, at

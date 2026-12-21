@@ -167,6 +167,7 @@ reads a missing one as `false`.
 | the command could not start: not found or not executable | `not_runnable` | none |
 | killed when `CHECK_TIMEOUT` ran out | `timed_out` | none |
 | not started because `CHECK_TIMEOUT` had run out, or, for a `cella` or `external` trial, because its outputs passed a limit or its archive was refused (spec 005), with the reason `outputs_over_limit` or `outputs_refused` | `not_run` | none |
+| not started because what it reads cannot be read: the evidence changed, a core refused the read, the grader's files are not the ones it pins, or the owner's sign-in no longer acts for them | `not_run`, with the refusal in its reason | none |
 
 A run yields all its measurements or none: a check that names one
 value wrongly yields nothing, so it cannot report a convenient subset.
@@ -379,6 +380,7 @@ measurement per metric, with its `rationale`.
 | Lux refused for spend (`budget_exhausted`, `spend_exceeded`) | `over_budget`; the cell parks `over_budget`, and its retry grades the trial again (spec 005) | no other | none |
 | Lux refused the Key or the model (`model_not_allowed`, `model_not_found`, `model_unpriced`, `key_disabled`) | `gateway_refused` | no other | none |
 | an evidence digest did not match | `evidence_changed` | none sent | none |
+| a core refused the read of the evidence, or the owner's sign-in no longer acts for them | `not_run`, with the refusal in its reason | none sent | none |
 
 A judgment record keeps each attempt's Lux request id and state, the
 request digest, the cuts, the model that served from Lux's record, the

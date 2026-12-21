@@ -414,6 +414,28 @@ func TestToposLostAndLateSessions(t *testing.T) {
 	if s := stub.Session(sid); s.Status != topos.StatusEnded || s.StopReason != topos.StopCanceled {
 		t.Fatalf("the late session is %s %s", s.Status, s.StopReason)
 	}
+
+	// An ended session whose log does not decode leaves its trial running
+	// until the trial's deadline, and no longer.
+	unread, _ := seedTopos(ctx, t, st, 1)
+	if err := e.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	sid = trialsOf(t, st, unread)[0].ExecutorRef
+	stub.Set(sid, topos.StatusEnded, topos.StopCompleted, topostest.Event(topos.EventSessionStatus, "", clock, "no object"))
+	if err := e.Tick(ctx); err == nil {
+		t.Fatal("a log that does not decode was read")
+	}
+	if tr = trialsOf(t, st, unread); tr[0].State != objects.TrialRunning {
+		t.Fatalf("a log that does not decode ended its trial before the deadline: %+v", tr[0])
+	}
+	clock = clock.Add(2 * time.Hour)
+	if err := e.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if tr = trialsOf(t, st, unread); tr[0].Outcome != objects.OutcomeInfraFailed || tr[0].Failure == nil || tr[0].Failure.Code != "deadline_passed" {
+		t.Fatalf("a log that does not decode past the deadline %+v", tr[0])
+	}
 }
 
 // TestASessionCreatedForAnEndedTrialIsStopped: a trial canceled while its

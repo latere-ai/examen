@@ -30,6 +30,10 @@ here is refused before it is pushed.
 - The interval of a rate starts at exactly 0 when no trial succeeded and ends
   at exactly 1 when every trial did. For some numbers of trials it was off by
   a rounding of about 1e-17.
+- An experiment no longer stays unfinished when a trial's evidence cannot be
+  read. A grading whose read a core refuses ends `not_run` with the refusal as
+  its reason, and a trial whose ended session's log cannot be read ends
+  `infra_failed` at the trial's deadline.
 
 ## v0.10.1 - 2026-12-11
 

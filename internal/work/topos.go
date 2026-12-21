@@ -358,7 +358,8 @@ func (e *Engine) sessionOf(ctx context.Context, token string, run toposRun, t ob
 // followRun reads a running trial's session, and once it ended, or
 // stopped short of its end, ends the trial with what its log records. A
 // session past the trial's deadline is stopped and its trial ended
-// infra_failed.
+// infra_failed, and so is the trial of an ended session whose log gives it
+// no end by then.
 func (e *Engine) followRun(ctx context.Context, run toposRun, t objects.Trial) error {
 	token, err := e.token(ctx, run.exp)
 	if err != nil {
@@ -376,21 +377,36 @@ func (e *Engine) followRun(ctx context.Context, run toposRun, t objects.Trial) e
 		_, err = e.refusal(ctx, run.cell.ID, err)
 		return err
 	}
+	late := t.StartedAt != nil && e.now().After(t.StartedAt.Add(deadline(run.task.TimeoutOf())))
 	if s.Status == topos.StatusRunning || (s.Status == topos.StatusIdle && s.StopReason == "") {
-		if t.StartedAt != nil && e.now().After(t.StartedAt.Add(deadline(run.task.TimeoutOf()))) {
+		if late {
 			_, err := x.End(ctx, t.ID, ended(t, objects.OutcomeInfraFailed, "deadline_passed", "the session ran past the trial's deadline"), true)
 			return err
 		}
 		return nil
 	}
 	events, err := e.Topos.Client.Events(ctx, token, s.ID)
+	var r topos.Report
+	var ev topos.Evidence
+	if err == nil {
+		r, err = topos.Read(s, events)
+	}
+	if err == nil && r.Done {
+		ev, err = topos.EvidenceOf(events)
+	}
+	if late && !errors.As(err, &core) && (err != nil || !r.Done) {
+		if err != nil {
+			e.log().WarnContext(ctx, "an ended session's log was not read by its trial's deadline", "trial", t.ID, "session", s.ID, "error", apierr.LogText(err))
+		}
+		_, err := x.End(ctx, t.ID, ended(t, objects.OutcomeInfraFailed, "deadline_passed", "the session ended and its log could not be read by the trial's deadline"), s.Status != topos.StatusEnded)
+		return err
+	}
 	if err != nil {
 		_, err = e.refusal(ctx, run.cell.ID, err)
 		return err
 	}
-	r, err := topos.Read(s, events)
-	if err != nil || !r.Done {
-		return err
+	if !r.Done {
+		return nil
 	}
 	if r.End != "" {
 		// A run that stopped idle is ended, so its machine is let go; the
@@ -399,10 +415,6 @@ func (e *Engine) followRun(ctx context.Context, run toposRun, t objects.Trial) e
 			_, err = e.refusal(ctx, run.cell.ID, err)
 			return err
 		}
-	}
-	ev, err := topos.EvidenceOf(events)
-	if err != nil {
-		return err
 	}
 	o := outcomeOf(run, s, r, events, ev)
 	if o.Gradings, err = e.gradingsOf(ctx, run, o.Outcome); err != nil {
