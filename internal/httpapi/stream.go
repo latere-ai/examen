@@ -71,6 +71,11 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, c access.Caller)
 	if err != nil {
 		return apierr.Internal(err)
 	}
+	// The snapshot is read after the log's end, so it holds every event up
+	// to it. One that comes between the two reads is sent again.
+	if e, err = s.Store.Experiments().Get(r.Context(), e.ID); err != nil {
+		return apierr.Internal(err)
+	}
 	after, resumed := latest, false
 	if raw := r.Header.Get("Last-Event-ID"); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 64)

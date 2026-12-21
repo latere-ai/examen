@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,6 +54,29 @@ func readFrames(t *testing.T, sc *bufio.Scanner, stop func(sseFrame) bool) []sse
 		}
 	}
 	return out
+}
+
+// A stream's snapshot holds every event up to its id: one that came while
+// the stream opened is in the snapshot or follows it.
+func TestAStreamsSnapshotHoldsItsEvents(t *testing.T) {
+	var b *between
+	x := newAPI(t, func(s *Server) {
+		b = &between{Store: s.Store}
+		s.Store = b
+	})
+	f := x.fixture()
+	eid := x.must(http.StatusCreated, http.MethodPost, "/v1/experiments", "t-alice", map[string]any{
+		"suite": f.suite, "candidates": []string{f.high}, "trials": 1, "budget": map[string]any{"name": "study"},
+	})["id"].(string)
+	srv := httptest.NewServer(x.h)
+	defer srv.Close()
+	b.log = func() { x.must(http.StatusOK, http.MethodPost, "/v1/experiments/"+eid+"/cancel", "t-alice", nil) }
+	_, sc := open(t, srv.URL, eid, "t-alice", "")
+	frames := readFrames(t, sc, func(f sseFrame) bool { return f.event == "end" })
+	sent := slices.ContainsFunc(frames, func(f sseFrame) bool { return f.event == "experiment.canceled" })
+	if frames[0].event != "snapshot" || (!sent && !strings.Contains(frames[0].data, `"state":"canceled"`)) {
+		t.Fatalf("the cancel is neither in the snapshot nor after it: %+v", frames)
+	}
 }
 
 // open opens a stream through a real server, as a client follows one.

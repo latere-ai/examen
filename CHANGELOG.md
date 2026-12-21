@@ -39,6 +39,8 @@ here is refused before it is pushed.
   more than its two attempts.
 - Two writes of a taxonomy at the same time no longer drop a label that one of
   them mapped. The later one is checked against the record it follows.
+- The event stream of an experiment no longer misses an event that comes while
+  the stream opens.
 
 ## v0.10.1 - 2026-12-11
 
