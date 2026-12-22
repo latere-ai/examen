@@ -6,6 +6,8 @@ here is refused before it is pushed.
 
 ## Unreleased
 
+## v0.10.2 - 2026-12-22
+
 ### Fixed
 
 - A comparison that was being computed when the last trials of an experiment
